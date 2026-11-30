@@ -356,7 +356,14 @@ function putVal(ws,r,c,val,opt={}){const cell=ws.getCell(r,c);cell.value=val;
   const lines=txt.split('\n').reduce((n,l)=>n+Math.max(1,Math.ceil(l.length/per)),0);const need=lines*13.5+5;
   if(rows===1){const row=ws.getRow(r);if(!row.height||row.height<need)row.height=Math.min(409,need)}}
 function lastUsedRow(ws){let last=0;ws.eachRow({includeEmpty:false},(row,n)=>{let has=false;row.eachCell(c=>{if(c.value!=null&&c.value!=='')has=true});if(has)last=n});return last}
-function addDriveNote(ws,row,kits,ncols){const n=Math.max(4,Math.min(ncols||ws.columnCount||8,20));
+/* opt.span=[colIni,colFim]: o aviso fica mesclado e com quebra de linha dentro da área da ficha (fichas verticais) */
+function addDriveNote(ws,row,kits,ncols,opt={}){
+  if(opt.span){const [c1,c2]=opt.span;for(let c=c1;c<=c2;c++){const cell=ws.getCell(row,c);cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF92D050'}}}
+    try{ws.mergeCells(row,c1,row,c2)}catch(e){}const a=ws.getCell(row,c1);a.value=driveNoteText(kits).replace(/ Link: .*$/,'');
+    a.font={name:'Arial',size:10,bold:true,color:{argb:'FF000000'}};a.alignment={vertical:'middle',horizontal:'left',wrapText:true,indent:1};ws.getRow(row).height=opt.height||48;
+    const r2=row+1;for(let c=c1;c<=c2;c++)ws.getCell(r2,c).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF92D050'}};try{ws.mergeCells(r2,c1,r2,c2)}catch(e){}
+    const l=ws.getCell(r2,c1);l.value={text:'Abrir a pasta no Google Drive',hyperlink:DRIVE_URL};l.font={name:'Arial',size:10,bold:true,underline:true,color:{argb:'FF0B3D91'}};l.alignment={vertical:'middle',horizontal:'left',indent:1};ws.getRow(r2).height=20;return}
+  const n=Math.max(4,Math.min(ncols||ws.columnCount||8,20));
   for(let c=1;c<=n;c++){const cell=ws.getCell(row,c);if(c>1&&cell.value==null)cell.value=null;cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF92D050'}}}
   const a=ws.getCell(row,1);a.value={text:driveNoteText(kits),hyperlink:DRIVE_URL};a.font={name:'Arial',size:10,bold:true,color:{argb:'FF000000'},underline:false};a.alignment={vertical:'middle',wrapText:false}}
 // condensadora serve para a linha da evaporadora se o nome da linha bate (aceita "Cassete 8 Vias / Piso e Teto Pro Efficiency")
@@ -530,6 +537,7 @@ const X={
 };
 // F(coluna ou linha, rótulo do cliente, termo Hisense, função, tipo)  tipo: base | regra | manual | cliente
 const F=(at,label,term,fn,tipo)=>({at,label,term:term||label,fn,tipo:tipo||(fn?'base':'manual')});
+const KL=f=>(f.kitLevel=true,f);
 const CLI_DEFS={
  adias:{name:'A.Dias',layout:'rows',template:'tpl/adias.b64.txt',sheets:[{sheet:'Padrão',start:3,fields:[
   F('B','Cod. Fabric.','Modelo Hisense',k=>k.units.map(u=>u.F).join(' / ')),F('C','Descrição','Nome comercial',k=>k.desc),F('D','NCM','NCM',k=>X.ncmD(k.evap)),
@@ -572,20 +580,20 @@ const CLI_DEFS={
   F('W','Garantia Fabricação','Garantia',u=>X.raw(u,'CN')),F('X','Código de Homologação ANATEL','Homologação Anatel',u=>X.raw(u,'BO')),F('Y','Classificação INMETRO','Classificação energética Inmetro',(u,k)=>X.classif(k),'regra'),
   F('Z','Características do produto','Descrição curta',(u,k)=>X.raw(tkOf(k).evap,'NC')),F('AA','Link Site Fabricante','Site',()=>FORN.site),F('AB','Imagem 1000x1000','Imagem',null)]}]},
 
- bemol:{name:'Bemol',layout:'rows',template:'tpl/bemol.b64.txt',sheets:[
+ bemol:{name:'Bemol',layout:'rows',unitRows:true,template:'tpl/bemol.b64.txt',sheets:[
   {sheet:'FRENTE',start:2,fields:[
    F('A','EAN','EAN',k=>X.ean(k.evap)),F('B','Grupo de mercadorias','Grupo de mercadorias',null,'cliente'),F('C','Fornecedor','Fornecedor',()=>FORN.razao),
    F('D','Código do fabricante','Modelo Hisense',k=>k.units.map(u=>u.F).join(' / ')),F('E','Código antecessor','Código antecessor',null,'cliente'),F('F','Marca','Marca',()=>FORN.marca),
    F('G','Descrição curta','Nome comercial',k=>k.desc),F('H','Nº CRT. 40','Nº CRT. 40',null),F('I','Descrição longa','Descrição curta',k=>X.raw(tkOf(k).evap,'NC')),
    F('N','NCM','NCM',k=>X.ncmD(k.evap)),F('O','Origem (0 Nacional, 1 Importado, 2 Nacionalizado)','Origem fiscal',k=>{const c=X.cst(k.evap);return c===''?'':[0,3,4,5,8].includes(c)?0:[2,7].includes(c)?2:1},'regra'),
-   F('P','VOL','Quantidade de unidades',k=>k.units.length,'regra'),F('Q','Caixa master','Caixa master',()=>1),F('R','Custo','Custo negociado',null),F('S','Venda','Preço de venda',null),F('X','Montável','Montável',null)]},
+   KL(F('P','VOL','Quantidade de unidades',k=>k.units.length,'regra')),F('Q','Caixa master','Caixa master',()=>1),F('R','Custo','Custo negociado',null),F('S','Venda','Preço de venda',null),F('X','Montável','Montável',null)]},
   {sheet:'VERSO-CARACTERÍSTICAS',start:2,fields:[
    F('A','EAN','EAN',k=>X.ean(k.evap)),F('B','Grupo','Grupo de mercadorias',null,'cliente'),F('C','Peso bruto (soma das caixas)','Peso bruto',k=>X.soma(k,'AF'),'regra'),F('D','Peso líquido (soma)','Peso líquido',k=>X.soma(k,'AE'),'regra'),
    F('E','Comprimento (cm)','Largura da embalagem',k=>X.porUnidade(k,u=>X.cm(u,'AJ')),'regra'),F('F','Largura (cm)','Profundidade da embalagem',k=>X.porUnidade(k,u=>X.cm(u,'AL')),'regra'),F('G','Altura (cm)','Altura da embalagem',k=>X.porUnidade(k,u=>X.cm(u,'AK')),'regra'),
    F('H','Código','Modelo Hisense',k=>k.units.map(u=>u.F).join(' / ')),F('I','Garantia','Garantia',k=>X.raw(k.evap,'CN')),
    F('J','Característica 1','Diferenciais',k=>X.ksp(k)[0]||''),F('K','Característica 2','Diferenciais',k=>X.ksp(k)[1]||''),F('L','Característica 3','Diferenciais',k=>X.ksp(k)[2]||''),F('M','Característica 4','Diferenciais',k=>X.ksp(k)[3]||''),F('N','Característica 5','Diferenciais',k=>featuresOf([k]).map(f=>f.name).slice(0,6).join(', '))]}]},
 
- climario:{name:'Climario',layout:'rows',template:'tpl/climario.b64.txt',clearRows:[5,6],sheets:[{sheet:'HWI_HISENSE',start:5,fields:[
+ climario:{name:'Climario',layout:'rows',unitRows:true,template:'tpl/climario.b64.txt',clearRows:[5,6],sheets:[{sheet:'HWI_HISENSE',start:5,fields:[
   F('B','SKU','Código do SKU no cliente',null,'cliente'),F('C','CNPJ Faturamento','CNPJ',()=>FORN.cnpj),F('D','Razão Social','Fornecedor',()=>FORN.razao),
   F('E','Cód. Fabricante','Modelo Hisense',k=>k.units.map(u=>u.F).join(' / ')),F('F','Modelo','Modelo Hisense',k=>k.evap.F),F('G','Marca','Marca',()=>FORN.marca),
   F('H','Descrição Produto (Protheus)','Nome comercial',k=>k.desc),F('I','Descrição Produto (Vtex)','Nome comercial',k=>k.desc),F('J','Voltagem','Tensão',k=>X.volt(k.evap)),F('K','Cor','Cor da evaporadora',k=>X.cor(k.evap)),
@@ -597,9 +605,9 @@ const CLI_DEFS={
   F('AC','Garantia Fabricação','Garantia',k=>X.raw(k.evap,'CN')),F('AD','SAC','SAC',k=>String(X.raw(k.evap,'DO')).replace(/\n/g,'  ')),F('AE','Características do Produto','Diferenciais',k=>X.ksp(k).map(t=>'• '+t).join('  ')),
   F('AF','Procel','Selo Procel',k=>procelOf(k),'regra'),F('AG','Classificação INMETRO','Classificação energética Inmetro',k=>X.classif(k),'regra'),F('AH','Link Site Fabricante','Site',()=>FORN.site),F('AI','Link Imagem 1000x1000','Imagem',null)]}]},
 
- magalu:{name:'Magazine Luiza',layout:'rows',template:'tpl/magalu.b64.txt',clearRows:[4],sheets:[{sheet:'Modelo Cadastro',start:4,fields:[
+ magalu:{name:'Magazine Luiza',layout:'rows',unitRows:true,template:'tpl/magalu.b64.txt',clearRows:[4],sheets:[{sheet:'Modelo Cadastro',start:4,fields:[
   F('A','ID','Sequência',(k,i)=>i+1),F('B','Setor','Setor',()=>'AR E VENTILAÇÃO'),F('C','Tipo de Cadastro','Tipo de cadastro',null,'cliente'),F('D','Sortido','Sortido',()=>'NÃO'),F('E','Permite Consignado?','Consignado',()=>'NÃO'),
-  F('F','Kit','Kit',()=>'NÃO'),F('G','Multi-Volume','Quantidade de unidades',k=>k.units.length>1?'SIM':'NÃO','regra'),F('H','Tem especificação?','Especificação',()=>'NÃO'),
+  F('F','Kit','Kit',()=>'NÃO'),KL(F('G','Multi-Volume','Quantidade de unidades',k=>k.units.length>1?'SIM':'NÃO','regra')),F('H','Tem especificação?','Especificação',()=>'NÃO'),
   F('I','CNPJ','CNPJ',()=>FORN.cnpj),F('J','Razão Social','Fornecedor',()=>FORN.razao),F('K','Cidade/UF','UF',null),F('L','Ramo de Atividade','Ramo',()=>'Industrial'),
   F('P','Linha','Categoria do cliente',()=>'AR - CONDICIONADOR DE AR'),
   F('Q','Família','Categoria do cliente',k=>({'Cassete':'AR CONDICIONADO COMERCIAL','Piso e Teto':'AR CONDICIONADO COMERCIAL','Janela':'AR CONDICIONADO JANELA','Portátil':'AR CONDICIONADO PORTATIL'})[k.group]||'AR CONDICIONADO SPLIT','regra'),
@@ -607,7 +615,7 @@ const CLI_DEFS={
   F('S','Subgrupo','Ciclo',k=>k.ciclo==='Frio'?'FRIO':'QUENTE-FRIO','regra'),F('T','Capacidade','Família de capacidade',k=>`${nfmt(k.group==='Janela'||k.group==='Portátil'?(X.num(k.evap.S)||k.btu):k.btu)} BTUS`,'regra'),
   F('U','Especificação','Tensão',k=>{const v=String(k.evap.AP||'');return /bivolt/i.test(v)?'BIVOLT':/^1[12]/.test(v)?'110V':/^2[12]/.test(v)?'220V':'NA'},'regra'),F('V','Tipo de produto','Tipo de produto',k=>'AR CONDICIONADO'),
   F('W','Tipo de experiência','Tipo',()=>'FISICO'),F('X','Código tipo de serviço','Tipo',()=>'0'),
-  F('Y','Descrição 40 caracteres','Nome comercial',k=>k.desc.toUpperCase().replace(/AR-CONDICIONADO/,'AR COND').slice(0,40),'regra'),F('Z','Descrição resumida','Nome comercial',k=>`${(GROUP_LABEL[k.group]||k.group).toUpperCase()} ${nfmt(k.btu)}`.slice(0,40),'regra'),
+  F('Y','Descrição 40 caracteres','Nome comercial',k=>{const t=k.role?' '+k.role.toUpperCase():'';return (k.baseDesc||k.desc).toUpperCase().replace(/AR-CONDICIONADO/,'AR COND').slice(0,40-t.length).trim()+t},'regra'),F('Z','Descrição resumida','Nome comercial',k=>`${(GROUP_LABEL[k.group]||k.group).toUpperCase()} ${nfmt(k.btu)}${k.role?' '+k.role.toUpperCase():''}`.slice(0,40),'regra'),
   F('AA','Modelo 15 caracteres','Modelo Hisense',k=>k.evap.F.slice(0,15)),F('AB','Referência 15 caracteres','Modelo Hisense',k=>(k.cond?k.cond.F:k.evap.F).slice(0,15)),F('AC','Cor','Cor da evaporadora',k=>X.cor(k.evap)),
   F('AD','Garantia em meses','Garantia',k=>X.garMeses(k.evap),'regra'),F('AE','Produto prazo validade','Validade',()=>'NÃO'),
   F('AJ','Classificação fiscal','NCM',k=>X.ncmDot(k.evap)),F('AK','CEST','CEST',k=>X.cestDot(k.evap)),F('AL','IPI','Alíquota de IPI',k=>X.ipiNum(k.evap)),
@@ -616,29 +624,29 @@ const CLI_DEFS={
   F('AV','Peso kg (soma das caixas)','Peso bruto',k=>X.soma(k,'AF'),'regra'),F('AW','A (cm)','Altura da embalagem',k=>X.porUnidade(k,u=>X.cm(u,'AK')),'regra'),F('AX','L (cm)','Largura da embalagem',k=>X.porUnidade(k,u=>X.cm(u,'AJ')),'regra'),F('AY','C (cm)','Profundidade da embalagem',k=>X.porUnidade(k,u=>X.cm(u,'AL')),'regra'),
   F('BC','Preço de custo','Custo negociado',null),F('BD','Preço de venda','Preço de venda',null)]}]},
 
- casasbahia:{name:'Casas Bahia',layout:'rows',template:'tpl/casasbahia.b64.txt',sheets:[{sheet:'Inclusão',start:9,fields:[
+ casasbahia:{name:'Casas Bahia',layout:'rows',unitRows:true,template:'tpl/casasbahia.b64.txt',sheets:[{sheet:'Inclusão',start:9,fields:[
   F('C','Descrição do produto','Nome comercial',k=>k.desc.toUpperCase()),F('J','EAN tributário','EAN',k=>X.ean(k.evap)),F('M','Setor','Categoria do cliente',null,'cliente'),
   F('N','Espécie','Categoria do cliente',null,'cliente'),F('O','Sub espécie','Categoria do cliente',null,'cliente'),F('Q','Descrição modelo (15)','Modelo Hisense',k=>k.evap.F.slice(0,15)),
   F('S','Origem do produto','Origem fiscal',k=>{const c=X.cst(k.evap);return ['0-Nacional-Exceto as indicadas Cód 3 a 5','1-Estrangeira -Importação direta, exceto a indicada no código 6','2-Estrangeira -Adquirida no mercado interno, exceto a indicada no código 7','3-Nacional-Mercadoria com conteúdo de importação superior a 40%','4-Nacional-Produção em conformidade com os processos produtivos básicos','5-Nacional-Mercadoria com conteúdo de importação inferior ou igual a 40%','6-Estrangeira -Importação direta, sem similar nacional','7-Estrangeira -Adquirida mercado interno, sem similar nacional','8-Nacional -Mercadoria com conteúdo de importação superior a 70%'][c]||''},'regra'),
   F('T','Tipo de mercadoria','Tipo',()=>'1-Normal'),F('U','Modalidade','Modalidade',()=>'2-Pesado'),F('AH','Fabricante/Revendedor','Fornecedor',()=>'Fabricante'),
   F('AM','Garantia fornecedor (meses)','Garantia',k=>X.garMeses(k.evap),'regra'),F('AN','Código produto fornecedor','Modelo Hisense',k=>k.units.map(u=>u.F).join('/').slice(0,35)),
   F('AO','Código NCM','NCM',k=>X.ncmD(k.evap)),F('AQ','PPB','Origem fiscal',k=>X.cst(k.evap)===4?'Sim':'Não','regra'),F('AS','Código CEST','CEST',k=>X.cestD(k.evap)),F('AT','MP do Bem','MP do Bem',()=>'Não'),
-  F('AU','Taxa IPI (%)','Alíquota de IPI',k=>X.ipiNum(k.evap)),F('AV','Volume embalagem unitário','Quantidade de unidades',k=>k.units.length,'regra'),F('AW','Qtde caixa master','Caixa master',()=>1),F('AX','Qtde unidade no pack','Caixa master',()=>1),
+  F('AU','Taxa IPI (%)','Alíquota de IPI',k=>X.ipiNum(k.evap)),KL(F('AV','Volume embalagem unitário','Quantidade de unidades',k=>k.units.length,'regra')),F('AW','Qtde caixa master','Caixa master',()=>1),F('AX','Qtde unidade no pack','Caixa master',()=>1),
   F('AY','Embalagem altura (m)','Altura da embalagem',k=>X.porUnidade(k,u=>X.m(u,'AK')),'regra'),F('AZ','Embalagem largura (m)','Largura da embalagem',k=>X.porUnidade(k,u=>X.m(u,'AJ')),'regra'),F('BA','Embalagem profundidade (m)','Profundidade da embalagem',k=>X.porUnidade(k,u=>X.m(u,'AL')),'regra'),
   F('BB','Produto altura (m)','Altura do produto',k=>X.porUnidade(k,u=>X.m(u,'AH')),'regra'),F('BC','Produto largura (m)','Largura do produto',k=>X.porUnidade(k,u=>X.m(u,'AG')),'regra'),F('BD','Produto profundidade (m)','Profundidade do produto',k=>X.porUnidade(k,u=>X.m(u,'AI')),'regra'),
   F('BF','Peso bruto (kg, soma)','Peso bruto',k=>X.soma(k,'AF'),'regra'),F('BG','Peso líquido (kg, soma)','Peso líquido',k=>X.soma(k,'AE'),'regra'),F('BH','Unidade de venda','Unidade',()=>'P-Peça'),
   F('BZ','Voltagem','Tensão',k=>{const v=String(k.evap.AP||'');return /bivolt/i.test(v)?'3 - Bivolt':/^1[12]/.test(v)?'1 - 110 Volts':/^2[12]/.test(v)?'2 - 220 Volts':'   - Não se aplica'},'regra'),F('CB','Descrição da cor','Cor da evaporadora',k=>X.cor(k.evap)),
   F('D','Preço sugestão','Preço de venda',null),F('F','Custo à vista','Custo negociado',null)]}]},
 
- telerio:{name:'Tele Rio',layout:'vertical',template:'tpl/telerio.b64.txt',sheet:'FICHA DE CADASTRO',col:'C',fields:[
-  F(5,'Descrição','Nome comercial',k=>k.desc),F(6,'SKU','Código do SKU no cliente',null,'cliente'),F(7,'NCM','NCM',k=>X.ncmDot(k.evap)),F(8,'CEST','CEST',k=>X.cestDot(k.evap)),
+ telerio:{name:'Tele Rio',layout:'vertical',noteSpan:[2,3],noteHeight:60,template:'tpl/telerio.b64.txt',sheet:'FICHA DE CADASTRO',col:'C',fields:[
+  F(5,'Descrição','Nome comercial',k=>k.desc),F(6,'SKU','Modelo Hisense',k=>k.evap.F),F(7,'NCM','NCM',k=>X.ncmDot(k.evap)),F(8,'CEST','CEST',k=>X.cestDot(k.evap)),
   F(9,'Modelo','Modelo Hisense',k=>k.units.map(u=>u.F).join(' / ')),F(10,'Cor','Cor da evaporadora',k=>X.cor(k.evap)),F(11,'EAN','EAN',k=>X.porUnidade(k,u=>X.ean(u)),'regra'),
   F(12,'CST','Origem fiscal',k=>X.cst(k.evap)),F(13,'Origem','Origem fiscal',k=>X.nacImp(k.evap),'regra'),F(14,'IPI%','Alíquota de IPI',k=>ipiPct(k.evap.AC)),F(15,'MVA','MVA',null),F(16,'ICM%','Alíquota de ICMS',null),
   F(17,'Voltagem','Tensão',k=>X.volt(k.evap)),F(18,'Profundidade (cm, com embalagem)','Profundidade da embalagem',k=>X.porUnidade(k,u=>X.cm(u,'AL')),'regra'),F(19,'Altura (cm, com embalagem)','Altura da embalagem',k=>X.porUnidade(k,u=>X.cm(u,'AK')),'regra'),
   F(20,'Largura (cm, com embalagem)','Largura da embalagem',k=>X.porUnidade(k,u=>X.cm(u,'AJ')),'regra'),F(21,'Peso (kg, bruto)','Peso bruto',k=>X.porUnidade(k,u=>X.num(u.AF)),'regra'),
   F(22,'Potência','Potência elétrica consumida',k=>[X.ok(k.evap.S)?`${nfmt(k.evap.S)} BTU/h`:'',X.ok(k.evap.AS)?`${k.evap.AS} W`:''].filter(Boolean).join(' · '),'regra')]},
 
- friopecas:{name:'Frio Peças',layout:'vertical',template:'tpl/friopecas.b64.txt',sheet:'MODELO FICHA AR CONDICIONADO',col:'B',fields:[
+ friopecas:{name:'Frio Peças',layout:'vertical',unitTabs:true,noteSpan:[1,4],noteHeight:40,template:'tpl/friopecas.b64.txt',sheet:'MODELO FICHA AR CONDICIONADO',col:'B',fields:[
   F(3,'Nome do fabricante','Fornecedor',()=>FORN.razao),F(4,'CNPJ de faturamento','CNPJ',()=>FORN.cnpj),F(5,'UF do CNPJ','UF',()=>FORN.uf),F(6,'NCM','NCM',k=>X.ncmDot(k.evap)),
   F(7,'CST/Origem','Origem fiscal',k=>X.cst(k.evap)),F(8,'CEST','CEST',k=>X.cestDot(k.evap)),F(9,'IPI','Alíquota de IPI',k=>ipiPct(k.evap.AC)),F(10,'ICMS','Alíquota de ICMS',null),
   F(11,'Fornecedor do Simples Nacional','Simples Nacional',()=>'NÃO'),F(12,'Nacional / importado','Origem fiscal',k=>X.nacImp(k.evap),'regra'),F(13,'Marca','Marca',()=>FORN.marca),
@@ -660,14 +668,24 @@ const CLI_DEFS={
   F(54,'Peso bruto (kg)','Peso bruto',k=>X.porUnidade(k,u=>X.num(u.AF)),'regra'),F(55,'Peso líquido (kg)','Peso líquido',k=>X.porUnidade(k,u=>X.num(u.AE)),'regra'),F(56,'Unidade de medida','Unidade',()=>'UN'),
   F(57,'Código EAN (13 dígitos)','EAN',k=>X.porUnidade(k,u=>X.ean(u)),'regra'),F(58,'Tubulação de sucção','Linha de gás (sucção)',k=>X.raw(k.evap,'CX')),F(59,'Tubulação de descarga (líquido)','Linha de líquido',k=>X.raw(k.evap,'CW'))]},
 };
+// uma unidade (evaporadora, condensadora ou painel) tratada como produto próprio, com os dados dela
+function ukOf(k,u){const role=k.units.length>1?roleOf(k,u):'';return {...k,evap:u,units:[u],cond:null,panel:null,role,baseDesc:k.desc,desc:role?`${k.desc} (${role})`:k.desc}}
 // adapta para a tela (uma coluna por produto) e para o glossário
 for(const[key,d]of Object.entries(CLI_DEFS)){
   const all=d.layout==='rows'?d.sheets.flatMap(s=>s.fields.map(f=>({...f,sheet:s.sheet}))):d.fields;
   d.fields=all.map((f,i)=>({row:2000+i,label:f.label,hint:'',tipo:f.tipo,explain:f.tipo==='cliente'?'Preenchido pelo próprio cliente.':f.tipo==='manual'?'Não está na base Hisense: preencher manualmente.':'',term:f.term,cols:[],kit:true,
-    src:f.fn?(u,k)=>{try{const x=d.perUnit?f.fn(u,k):f.fn(k,0);return x===''||x==null?MISSING:x}catch(e){return MISSING}}:null}));
-  d.oneCol=!d.perUnit;d.def=all;
+    src:f.fn?(u,k)=>{try{const x=d.perUnit?f.fn(u,k):d.unitRows?f.fn(f.kitLevel||!u?k:ukOf(k,u),0):f.fn(k,0);return x===''||x==null?MISSING:x}catch(e){return MISSING}}:null}));
+  d.oneCol=!d.perUnit&&!d.unitRows;d.def=all;
 }
-async function loadTpl(path){const b64=(await (await fetch(path)).text()).trim();const bin=atob(b64);const buf=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);const wb=new ExcelJS.Workbook();await wb.xlsx.load(buf);return wb}
+/* No ExcelJS, células do mesmo estilo no modelo compartilham o MESMO objeto de estilo.
+   Alterar fill/font de uma célula pintava todas as outras (o verde que vazava pela planilha).
+   Aqui cada célula ganha uma cópia própria antes de qualquer alteração de formatação. */
+let __cellPatched=false;
+function patchCellStyles(wb){if(__cellPatched)return;const ws=wb.worksheets[0]||wb.addWorksheet('__tmp');const proto=Object.getPrototypeOf(ws.getCell('A1'));
+  for(const prop of ['font','fill','alignment','border','numFmt','protection']){const d=Object.getOwnPropertyDescriptor(proto,prop);if(!d||!d.set)continue;
+    Object.defineProperty(proto,prop,{configurable:true,get:d.get,set(v){this.style=Object.assign({},this.style);d.set.call(this,v)}})}
+  if(ws.name==='__tmp')wb.removeWorksheet(ws.id);__cellPatched=true}
+async function loadTpl(path){const b64=(await (await fetch(path)).text()).trim();const bin=atob(b64);const buf=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);const wb=new ExcelJS.Workbook();await wb.xlsx.load(buf);patchCellStyles(wb);return wb}
 const cellv=x=>{if(x===MISSING||x==null||x==='N/A')return null;if(typeof x==='string'){const t=x.trim();if(t==='')return null;return t}return x};
 async function exportClient(c,kits){
   const wb=await loadTpl(c.template);
@@ -675,16 +693,17 @@ async function exportClient(c,kits){
     for(const sh of c.sheets){const ws=wb.getWorksheet(sh.sheet);if(!ws)throw new Error('Aba '+sh.sheet+' não encontrada no modelo');
       for(const r of (c.clearRows||[]))ws.getRow(r).eachCell(cell=>{if(!cell.formula)cell.value=null});
       let r=sh.start,i=0;
-      for(const k of kits){const items=c.perUnit?k.units:[k];
-        for(const u of items){for(const f of sh.fields){if(!f.fn)continue;let x;try{x=c.perUnit?f.fn(u,k):f.fn(k,i)}catch(e){x=null}const v=cellv(x);if(v!=null)ws.getCell(f.at+r).value=v}r++;i++}}
+      for(const k of kits){const items=c.perUnit||c.unitRows?k.units:[k];
+        for(const u of items){for(const f of sh.fields){if(!f.fn)continue;let x;try{x=c.perUnit?f.fn(u,k):c.unitRows?f.fn(f.kitLevel?k:ukOf(k,u),i):f.fn(k,i)}catch(e){x=null}const v=cellv(x);if(v!=null)ws.getCell(f.at+r).value=v}r++;i++}}
       addDriveNote(ws,r,kits,12);
     }
   }else{
     const src=wb.getWorksheet(c.sheet);const snap=JSON.stringify(src.model);const used=new Set();
-    for(const k of kits){let name=k.evap.F.replace(/[\\\/\?\*\[\]:]/g,'-').slice(0,31);let n=2;while(used.has(name))name=k.evap.F.slice(0,27)+' ('+(n++)+')';used.add(name);
+    const tabs=c.unitTabs?kits.flatMap(k=>k.units.map(u=>ukOf(k,u))):kits;
+    for(const k of tabs){let name=k.evap.F.replace(/[\\\/\?\*\[\]:]/g,'-').slice(0,31);let n=2;while(used.has(name))name=k.evap.F.slice(0,27)+' ('+(n++)+')';used.add(name);
       const ws=wb.addWorksheet(name);const m=JSON.parse(snap);ws.model=Object.assign(m,{name,id:ws.id,mergeCells:m.merges});
       for(const f of c.def){if(!f.fn)continue;let x;try{x=f.fn(k,0)}catch(e){x=null}const v=cellv(x);if(v!=null)putVal(ws,f.at,parseRange(c.col+'1:'+c.col+'1').c1,v,{h:'left'})}
-      addDriveNote(ws,lastUsedRow(ws)+2,[k],ws.columnCount)}
+      addDriveNote(ws,lastUsedRow(ws)+2,[k],ws.columnCount,{span:c.noteSpan||[1,Math.max(2,parseRange(c.col+'1:'+c.col+'1').c1)],height:c.noteHeight})}
     wb.removeWorksheet(src.id);
   }
   const out=await wb.xlsx.writeBuffer();
@@ -1007,7 +1026,7 @@ async function downloadXlsx(kits){
         if(typeof val==='string'&&/^\d+(\.\d+)?$/.test(val)&&r.f.row!==12)val=Number(val);
         putVal(ws,r.f.row,c.cols[slot],val);
       }
-      addDriveNote(ws,lastUsedRow(ws)+2,[k],13);
+      addDriveNote(ws,lastUsedRow(ws)+2,[k],13,{span:[3,12],height:40});
     }
     wb.removeWorksheet(src.id);
     for(const o of [...wb.worksheets])if(o.state!=='visible'&&!kits.some(k=>o.name.startsWith(k.evap.F.slice(0,27))))wb.removeWorksheet(o.id);
