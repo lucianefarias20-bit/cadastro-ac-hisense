@@ -716,7 +716,7 @@ const CLIENTS={
    header:(ws,k)=>{
      // colunas E a I ficam ocultas: nada visível depende delas e nenhuma mesclagem atravessa a parte oculta
      for(const r of ['E1:L1','F2:L2','F3:J3','K3:L3','E4:L4'])try{ws.unMergeCells(r)}catch(e){}
-     for(let c=5;c<=9;c++)ws.getColumn(c).hidden=true;
+     for(let c=5;c<=9;c++){const col=ws.getColumn(c);col.width=0.1;col.hidden=true}
      const mv=(from,to,val)=>{const a=ws.getCell(from),b=ws.getCell(to);cpStyle(a,b);b.value=val===undefined?a.value:val;a.value=null};
      mv('E1','J1');ws.getCell('J1').font={...(ws.getCell('J1').font||{}),name:'Arial',size:16,bold:true};ws.getCell('J1').alignment={horizontal:'center',vertical:'middle',wrapText:true};ws.mergeCells('J1:L1');
      mv('F2','J2',k.desc);ws.mergeCells('J2:L2');putVal(ws,2,10,k.desc,{bold:true});
