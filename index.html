@@ -160,6 +160,7 @@ dialog.confirm::backdrop{background:rgba(8,20,20,.45)}
 .btn[disabled]{opacity:.45;cursor:not-allowed}
 table.log{width:100%;border-collapse:collapse;font-size:12.5px}table.log th,table.log td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 table.log th{color:var(--muted);font-weight:600}.logwrap{overflow-x:auto}
+html.cliente #tab-conferencia,html.cliente #tab-admin,html.cliente #boxClient,html.cliente #baseInfo{display:none!important}
 </style>
 
 <div class="wrap">
@@ -180,7 +181,7 @@ table.log th{color:var(--muted);font-weight:600}.logwrap{overflow-x:auto}
 
   <section id="view-cadastro" class="grid">
     <aside class="side">
-      <div class="box">
+      <div class="box" id="boxClient">
         <p class="label">1. Cliente</p>
         <div class="seg" id="clients"></div>
         <p class="sub" style="font-size:12px;margin-top:8px">Cliente sem formulário próprio: use a Ficha Hisense (padrão).</p>
@@ -296,6 +297,9 @@ const trimModel=m=>String(m||'').replace(/\s+/g,' ').trim();
 const safeId=s=>String(s).replace(/[^A-Za-z0-9_-]/g,'_');
 
 /* ===================== estado ===================== */
+/* Versão para clientes: mesma página e mesma base, só com a Ficha Hisense (padrão) e a ficha técnica.
+   Ativa por window.__CLIENT_MODE (página cliente/) ou ?modo=cliente. */
+const CLIENT_MODE=!!window.__CLIENT_MODE||/[?&]modo=cliente\b/.test(location.search);
 const S={cap:{},sel:new Set(),ksp:{},unitPhotos:{},hier:{},heads:{},heroes:{},canEdit:false,base:null,baseMeta:{source:'arquivo publicado',name:'AR-CONDICIONADO_final.xlsx',at:null},kits:[],byModel:{},orphans:[],client:'centralar',kit:null,manual:{},logo:null,photos:{},cap:{}};
 
 /* ===================== conjuntos ===================== */
@@ -914,7 +918,7 @@ function selectionBar(){
   const errs=kits.reduce((a,k)=>a+checkKit(k).filter(x=>x.lvl==='erro').length,0);
   return el('div',{class:'selbar'},
     el('div',{style:'min-width:0;display:flex;flex-direction:column;gap:8px'},
-      el('strong',{},`${kits.length} produto(s) selecionado(s)`+(errs?` · ${errs} erro(s) na base`:'')),
+      el('strong',{},`${kits.length} produto(s) selecionado(s)`+(errs&&!CLIENT_MODE?` · ${errs} erro(s) na base`:'')),
       el('div',{class:'units'},kits.map(k=>el('button',{class:'unit selk','aria-current':String(S.kit===k.id),title:k.name,onclick:()=>focusKit(k)},k.evap.F,el('span',{class:'x',role:'button','aria-label':'Remover '+k.evap.F,onclick:e=>{e.stopPropagation();setSel([k.id],false)}},'×'))))),
     el('div',{class:'actions'},
       el('button',{class:'btn','data-act':'',onclick:()=>guarded('excel',kits,downloadXlsx)},c.generic?`Excel Ficha Hisense (${kits.length} produto${kits.length>1?'s':''})`:kits.length>1?`Excel ${c.name} (${kits.length} ${c.layout==='rows'?'produtos':'abas'})`:`Excel ${c.name}`),
@@ -940,12 +944,12 @@ function renderWork(){
         k.cond&&el('span',{class:'unit'},el('b',{},'Condensadora'),k.cond.F),
         k.panel&&el('span',{class:'unit'},el('b',{},'Painel'),k.panel.F)),
       el('div',{class:'chips'},
-        el('span',{class:'chip '+(['confirmado','linha','unidade única','multi'].includes(k.status)?'ok':'warn')},({confirmado:'Conjunto confirmado',linha:'Conjunto da mesma linha na base','unidade única':'Unidade única',multi:'Unidade Multi Split, vendida separadamente'})[k.status]||'Conjunto sugerido, confirmar'),
+        !CLIENT_MODE&&el('span',{class:'chip '+(['confirmado','linha','unidade única','multi'].includes(k.status)?'ok':'warn')},({confirmado:'Conjunto confirmado',linha:'Conjunto da mesma linha na base','unidade única':'Unidade única',multi:'Unidade Multi Split, vendida separadamente'})[k.status]||'Conjunto sugerido, confirmar'),
         el('span',{class:'chip'},`${nfmt(k.evap.S)} BTU/h`),
         el('span',{class:'chip'},k.ciclo),
         !isNA(k.evap.K)&&el('span',{class:'chip'},k.evap.K),
         sn(k.evap.BK)==='Sim'&&el('span',{class:'chip'},'Wi-Fi'),
-        missing?el('span',{class:'chip warn'},`${missing} campo(s) para preencher à mão`):el('span',{class:'chip ok'},'Todos os campos preenchidos')))),
+        CLIENT_MODE?'':missing?el('span',{class:'chip warn'},`${missing} campo(s) para preencher à mão`):el('span',{class:'chip ok'},'Todos os campos preenchidos')))),
     el('div',{class:'actions'},
       INMETRO_COLORS[letter]&&el('div',{class:'inmetro'},el('span',{style:`background:${INMETRO_COLORS[letter]}`},letter),'Classificação Inmetro'),
       el('button',{class:'btn',id:'btnXlsx','data-act':'',onclick:()=>guarded('excel',[k],downloadXlsx)},c.generic?'Baixar Ficha Hisense (Excel)':`Baixar ficha ${c.name} (Excel)`),
@@ -958,7 +962,7 @@ function renderWork(){
     const tr=el('tr');
     const tagTxt={base:'base',regra:'regra',manual:'manual',cliente:'cliente'}[r.f.tipo];
     tr.append(el('td',{class:'f'},
-      el('div',{class:'lab'},r.f.label,el('span',{class:'tag '+(r.f.tipo==='regra'?'regra':r.f.tipo==='manual'?'manual':'')},tagTxt)),
+      el('div',{class:'lab'},r.f.label,CLIENT_MODE?'':el('span',{class:'tag '+(r.f.tipo==='regra'?'regra':r.f.tipo==='manual'?'manual':'')},tagTxt)),
       el('div',{class:'ex'},r.f.explain),
       r.f.term&&norm(r.f.term)!==norm(r.f.label)&&el('div',{class:'ex'},'Termo Hisense: ',el('b',{},r.f.term)),
       r.f.hint&&r.f.tipo!=='cliente'&&el('div',{class:'hint'},'Instrução do cliente: '+r.f.hint)));
@@ -975,18 +979,18 @@ function renderWork(){
     }
     tb.append(tr);
   }
-  const table=el('div',{class:'tablebox'},el('table',{},el('thead',{},el('tr',{},el('th',{},`Campo da ficha ${c.name}`),slots.map(s=>el('th',{},`${s[1]} · ${s[2].F}`)))),tb));
-  w.replaceChildren(selectionBar(),summary,kspBox(k),alerts.length?al:'',table);
+  const table=el('div',{class:'tablebox'},el('table',{},el('thead',{},el('tr',{},el('th',{},CLIENT_MODE?'Campo da ficha Hisense':`Campo da ficha ${c.name}`),slots.map(s=>el('th',{},`${s[1]} · ${s[2].F}`)))),tb));
+  w.replaceChildren(selectionBar(),summary,kspBox(k),alerts.length&&!CLIENT_MODE?al:'',table);
 }
 function kspBox(k){
   const {items,src}=kspFor(k);
   const box=el('div',{class:'box ksp'},
     el('div',{class:'ksphead'},
       el('p',{class:'label',style:'margin:0'},'Principais diferenciais na ficha técnica (4)'),
-      el('span',{class:'chip '+(src==='editado'||src==='texto'?'ok':'')},src==='editado'||src==='produto'?'Texto definido pelo Produto':src==='texto'?'Da descrição longa da base':'Gerado a partir dos dados técnicos')),
+      !CLIENT_MODE&&el('span',{class:'chip '+(src==='editado'||src==='texto'?'ok':'')},src==='editado'||src==='produto'?'Texto definido pelo Produto':src==='texto'?'Da descrição longa da base':'Gerado a partir dos dados técnicos')),
     el('ul',{},items.map(it=>el('li',{},el('b',{},it.t),it.d?' '+it.d:''))));
   const h=hierFor(k);
-  if(h&&h.length)box.append(el('div',{class:'hier'},el('p',{class:'label',style:'margin:0 0 6px'},'Argumentos de venda por prioridade · uso interno, não vai para o PDF'),
+  if(h&&h.length&&!CLIENT_MODE)box.append(el('div',{class:'hier'},el('p',{class:'label',style:'margin:0 0 6px'},'Argumentos de venda por prioridade · uso interno, não vai para o PDF'),
     el('ol',{},h.map(x=>el('li',{},el('b',{},x.t),x.msg?` · ${x.msg}`:'')))));
   if(S.canEdit){
     const ta=el('textarea',{id:'kspText',rows:'7','aria-label':'Editar diferenciais'});ta.value=items.map(it=>it.d?`${it.t} | ${it.d}`:it.t).join('\n');
@@ -1086,7 +1090,7 @@ async function logDownload(kind,kits,r){
     await db.collection('dl').add({ts:Date.now(),uid:uid||'',kind,client:kind==='excel'?c.name:'',models:kits.map(k=>k.evap.F).slice(0,60),erros:r.errs,avisos:r.warns,base:String(S.baseMeta&&S.baseMeta.name||'')});
   }catch(e){console.warn('log',e)}
 }
-async function guarded(kind,kits,fn){if(!kits||!kits.length)return;const r=await confirmDownload(kind,kits);if(!r)return;logDownload(kind,kits,r);return fn(kits)}
+async function guarded(kind,kits,fn){if(!kits||!kits.length)return;if(CLIENT_MODE)return fn(kits);const r=await confirmDownload(kind,kits);if(!r)return;logDownload(kind,kits,r);return fn(kits)}
 async function loadLog(){
   const t=$('#logTable'),msg=$('#logMsg');if(!t)return;const db=S.cap&&S.cap.db;
   if(!db){msg.textContent='O histórico só aparece na página publicada.';return}
@@ -1697,23 +1701,24 @@ async function downloadPdf(kits){
 /* ===================== glossário ===================== */
 function renderGloss(){
   if(!S.base)return;
-  const q=norm($('#gq').value);const H=S.base.headers;const clients=Object.entries(CLIENTS);
+  const q=norm($('#gq').value);const H=S.base.headers;const clients=Object.entries(CLIENTS).filter(([ck])=>!CLIENT_MODE||ck==='hisense');
   const byTerm=new Map();
   for(const[ck,c]of clients)for(const f of c.fields){
     if(!byTerm.has(f.term))byTerm.set(f.term,{term:f.term,explain:f.explain,cols:new Set(f.cols||[]),tipo:f.tipo,names:{}});
     const t=byTerm.get(f.term);(f.cols||[]).forEach(x=>t.cols.add(x));(t.names[ck]=t.names[ck]||[]).push({label:f.label,hint:f.hint});
   }
-  let rows=[...byTerm.values()].map(r=>{const notes=[...r.cols].map(c=>GLOSS_NOTES[c]).filter(Boolean);return notes.length?{...r,explain:[r.explain,...new Set(notes)].filter(Boolean).join(' ')}:r});
-  rows.push(...GLOSS_EXTRA);
+  let rows=[...byTerm.values()].filter(r=>!CLIENT_MODE||r.names.hisense).map(r=>{const notes=[...r.cols].map(c=>GLOSS_NOTES[c]).filter(Boolean);return notes.length?{...r,explain:[r.explain,...new Set(notes)].filter(Boolean).join(' ')}:r});
+  if(!CLIENT_MODE)rows.push(...GLOSS_EXTRA);
   if($('#gAll').checked){const used=new Set(rows.flatMap(r=>[...r.cols]));
     for(const[col,h]of Object.entries(H))if(!used.has(col)&&col!=='A')rows.push({term:h,explain:'',cols:new Set([col]),names:{},extra:true})}
   const hay=r=>norm([r.term,r.explain,...[...r.cols].map(c=>H[c]||''),...Object.values(r.names).flat().map(n=>n.label)].join(' '));
   if(q)rows=rows.filter(r=>q.split(' ').every(t=>hay(r).includes(t)));
   $('#gCount').textContent=`${rows.length} termo(s)`;
-  $('#gHead').replaceChildren(el('tr',{},el('th',{},'Termo Hisense'),el('th',{},'Onde está na base'),...clients.map(([,c])=>el('th',{},`Como a ${c.name} chama`)),el('th',{},'O que é')));
+  $('#gHead').replaceChildren(CLIENT_MODE?el('tr',{},el('th',{},'Campo da ficha'),el('th',{},'O que é')):el('tr',{},el('th',{},'Termo Hisense'),el('th',{},'Onde está na base'),...clients.map(([,c])=>el('th',{},`Como a ${c.name} chama`)),el('th',{},'O que é')));
   const tb=$('#gBody');tb.replaceChildren();
   for(const r of rows){
     const cols=[...r.cols];
+    if(CLIENT_MODE){tb.append(el('tr',{},el('td',{class:'t'},r.names.hisense.map(n=>n.label).join(' / ')),el('td',{class:'ex'},String(r.explain||'').replace(/Regra do Produto:\s*/g,''))));continue}
     tb.append(el('tr',{},
       el('td',{class:'t'},r.term),
       el('td',{class:'src'},cols.length?cols.filter(c=>H[c]).map(c=>`${H[c]} (col. ${(S.base.srcCols||{})[c]||c})`).join('\n')||el('span',{class:'none'},'Não existe na base'):el('span',{class:'none'},r.tipo==='cliente'?'Preenchido pelo cliente':'Não existe na base')),
@@ -1900,10 +1905,16 @@ $('#q').addEventListener('input',renderList);$('#gq').addEventListener('input',r
 $('#clearSel').addEventListener('click',()=>{S.sel.clear();saveSel();renderList();renderWork()});$('#fErr').addEventListener('change',renderHealth);$('#fWarn').addEventListener('change',renderHealth);
 
 (async()=>{
+  if(CLIENT_MODE){S.client='hisense';document.documentElement.classList.add('cliente');document.title='Fichas de produto Hisense · Ar-condicionado';
+    $('header.top h1').textContent='Fichas de produto Hisense';
+    $('header.top .sub').textContent='Ar-condicionado. Escolha um ou mais produtos e baixe a ficha cadastral (Excel) ou a ficha técnica da família (PDF). Os dados vêm direto da base de produtos da Hisense.';
+    const gs=document.querySelector('#view-glossario .sub');if(gs)gs.textContent='O que significa cada informação da ficha cadastral Hisense.';
+    const pl=[...document.querySelectorAll('#view-cadastro .label')].find(x=>/2\. Produto/.test(x.textContent));if(pl)pl.textContent='Produto';
+    const ga=$('#gAll');if(ga&&ga.closest('label'))ga.closest('label').hidden=true}
   try{S.manual=JSON.parse(localStorage.getItem('manual')||'{}')||{}}catch(e){S.manual={}}
   S.sel=new Set();try{localStorage.removeItem('sel')}catch(e){}
   renderClients();wireAdmin();
-  const h=location.hash.replace('#','');if(['glossario','conferencia','admin'].includes(h))go(h);
+  const h=location.hash.replace('#','');if((CLIENT_MODE?['glossario']:['glossario','conferencia','admin']).includes(h))go(h);
   try{S.hier=await (await fetch('hierarquia.json')).json()}catch(e){S.hier={}}
   try{const j=await (await fetch('base.json')).json();applyBase(j)}catch(e){$('#baseInfo').textContent='Não foi possível carregar a base.'}
   initCaps();
