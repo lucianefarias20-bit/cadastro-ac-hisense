@@ -15,3 +15,7 @@ Suba a imagem do logo com o nome `logo.png` pelo mesmo caminho (*Add file → Up
 
 **Modelos dos clientes**
 Os formulários de cada cliente ficam na pasta `tpl/`. Para trocar um modelo, peça a versão nova convertida.
+
+## Versão para clientes
+
+`/cliente/` abre a mesma página em modo cliente: só a Ficha Hisense (padrão), a ficha técnica em PDF e o glossário da ficha Hisense. Ela lê o mesmo `base.json` e as mesmas imagens da raiz, então atualizar a base aqui atualiza as duas versões.
