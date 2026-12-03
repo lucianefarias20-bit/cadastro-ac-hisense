@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script>window.__CLIENT_MODE=true</script>
 </head>
 <body>
-<title>Cadastro AC Hisense</title>
+<title>Fichas de produto Hisense</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -303,12 +304,12 @@ const CLIENT_MODE=!!window.__CLIENT_MODE||/[?&]modo=cliente\b/.test(location.sea
 const S={cap:{},sel:new Set(),ksp:{},unitPhotos:{},hier:{},heads:{},heroes:{},canEdit:false,base:null,baseMeta:{source:'arquivo publicado',name:'AR-CONDICIONADO_final.xlsx',at:null},kits:[],byModel:{},orphans:[],client:'centralar',kit:null,manual:{},logo:null,photos:{},cap:{}};
 
 /* ===================== conjuntos ===================== */
-// Conjuntos comerciais (cassete e piso teto). "confirmado" = mesmo par usado na ficha atual da Central Ar.
+// Conjuntos comerciais (cassete e piso teto). "confirmado" = mesmo par usado na ficha de referência.
 const PAIRS=[
  ['AUC-36TR4RKKAE','AUW-36T4RKC','PE-QFA/B1','confirmado'],
  ['AUV-36TR4RKCAE','AUW-36T4RKC',null,'confirmado'],
  ['AUV-60UR2RNCAE','AUW-60U2RNC',null,'confirmado'],
- ['AUC-60TR2RNKAE','AUW-60T2RNC','PE-QFA/B','sugerido','Na ficha atual da Central Ar este cassete aparece com a condensadora AUW-60U2RNC (quente e frio), mas a evaporadora é só frio. O app usa a AUW-60T2RNC. Confirme o par.'],
+ ['AUC-60TR2RNKAE','AUW-60T2RNC','PE-QFA/B','sugerido','Na ficha de referência este cassete aparece com a condensadora AUW-60U2RNC (quente e frio), mas a evaporadora é só frio. O app usa a AUW-60T2RNC. Confirme o par.'],
  ['AUC-60TR6RNKAE','AUW-60T6RNC','PE-QFA/B','sugerido'],
  ['AUC-60UR2RNKAE','AUW-60U2RNC','PE-QFA/B','sugerido'],
  ['AUV-60TR2RNCAE','AUW-60T2RNC',null,'sugerido'],
@@ -429,82 +430,6 @@ const naoPossui=x=>x==='N/A'?'Não possui':x;
 // src(u,k): valor para uma unidade (coluna da ficha). kit:true = mesmo valor em todas as colunas.
 // tipo: base (vem direto da base) | regra (convertido por regra) | manual (não está na base) | cliente (o próprio cliente preenche)
 const CENTRALAR=[
- [7,"Código do Sku","Preenchimento CentralAr",'cliente',"Código que a Central Ar gera no sistema dela. Deixe em branco."],
- [8,"Código Interno ERP","Preenchimento CentralAr",'cliente',"Código interno do ERP da Central Ar. Deixe em branco."],
- [9,"UCN - Ultimo Custo Negociado ($)","",'manual',"Último custo negociado com o cliente. Vem da negociação comercial, não da base técnica."],
- [10,"Código EAN","",'base',"Código de barras de 13 dígitos de cada unidade.",u=>v(u,'AA')],
- [11,"Código Fornecedor","",'base',"Modelo Hisense da unidade, exatamente como na etiqueta.",u=>v(u,'F')],
- [12,"NCM","",'regra',"Classificação fiscal da unidade, no formato 0000.00.00.",u=>ncm(v(u,'Z'))],
- [13,"Origem Produto Nacional ou Importado","",'regra',"Convertido a partir do código de origem (CST). Origens 0, 3, 4, 5 e 8 são nacionais.",u=>{const x=v(u,'L');if(x===MISSING||x==='N/A')return x;const c=parseInt(String(x),10);return [0,3,4,5,8].includes(c)?'Nacional':'Importado'}],
- [14,"Aliq. IPI (%)","",'base',"Alíquota de IPI em percentual. Produtos fabricados em Manaus com PPB ficam isentos (0%).",u=>ipiPct(v(u,'AC'))],
- [15,"Aliq. ICMS (%)","",'manual',"Depende do estado de origem e destino da nota. Confirme com o fiscal."],
- [16,"Capacidade BTU's (normalmente é a nominal)","ex: 24.000",'base',"Capacidade nominal de refrigeração em BTU/h.",u=>v(u,'S')],
- [17,"Modelo/Familia (BTUs)","EX: Capacidade nominal 15.000BTUS se enquadra na família 18.000 ou 12000btus?",'regra',"Família comercial, tirada do número no modelo (AUC-60… é família 60.000, mesmo que a nominal seja 55.000).",(u,k)=>`${nfmt(k.btu)} BTUs`,true],
- [18,"Voltagem 110v/220v/380v","Se modelo Bivolt, informar as duas fases",'regra',"Tensão de alimentação.",u=>{const x=v(u,'AP');return x===MISSING||x==='N/A'?x:`${String(x).replace(/v$/i,'')}V`}],
- [19,"Nova classificação energética INMETRO e Procel 2023, informar a classificação em que o produto obteve \"A\" - \"B\" etc...","EX: selo \"A\" PROCEL OURO",'base',"Letra da etiqueta Inmetro (A é a mais eficiente). Hi-Efficiency 9.000, 12.000 e 18.000 BTUs também têm Selo Procel.",(u,k)=>{const x=v(u,'AO');return x!==MISSING&&x!=='N/A'&&procelOf(k)==='Sim'?x+' + Selo Procel':x}],
- [20,"Corrente Elétrica de Refrigeração (A)","SE NÃO POSSUIR, INFORMAR \"NÃO POSSUI\"",'base',"Corrente em ampères durante a refrigeração.",u=>u.__panel?'N/A':naoPossui(v(u,'AW'))],
- [21,"Corrente Elétrica de Aquecimento (A)","SE NÃO POSSUIR, INFORMAR \"NÃO POSSUI\"",'base',"Corrente durante o aquecimento. Modelos só frio não possuem.",u=>u.__panel?'N/A':naoPossui(v(u,'AX'))],
- [22,"Ciclo – Frio ou Quente ou Frio","",'regra',"Só frio, ou quente e frio (Q/F na base).",u=>{const x=v(u,'D');if(x===MISSING||x==='N/A')return x;return /q/i.test(x)?'Quente e Frio':'Frio'}],
- [23,"Frequência (Hz)","",'base',"Frequência da rede elétrica.",u=>v(u,'AQ')],
- [24,"Tipo de Fase MONO, BIFÁSICO ou TRIFÁSICO","",'regra',"Tipo de ligação elétrica.",u=>{const x=v(u,'AR');if(x===MISSING||x==='N/A')return x;const s=String(x).toLowerCase();return s.includes('mono')?'Monofásico':s.includes('tri')?'Trifásico':s.includes('bi')?'Bifásico':x}],
- [25,"Potência de Aquecimento (W)","SE NÃO POSSUIR, INFORMAR \"NÃO POSSUI\"",'regra',"Potência elétrica no aquecimento. A base não tem esse dado para modelos quente e frio.",(u,k)=>u.__panel?'N/A':k.ciclo==='Frio'?'Não possui':MISSING],
- [26,"Potência de Refrigeração (W)","SE NÃO POSSUIR, INFORMAR \"NÃO POSSUI\"",'base',"Potência elétrica consumida na refrigeração, em watts.",u=>{const x=v(u,'AS');return x===MISSING||x==='N/A'?x:`${x}W`}],
- [27,"Vazão de Ar (m³/h)","",'base',"Volume de ar que a evaporadora movimenta por hora.",u=>v(u,'AZ')],
- [28,"Tipo de Gás Refrigerante R-410 OU R-32","",'base',"Gás refrigerante do sistema.",u=>v(u,'K')],
- [29,"Tipo de Tecnlogia do Compressor - inverter / on-off","",'base',"Inverter ajusta a velocidade do compressor; on-off liga e desliga.",u=>v(u,'J')],
- [30,"Consumo de Energia (KWh/Ano)","",'base',"Consumo anual estimado da etiqueta Inmetro, em kWh por ano.",u=>v(u,'AV')],
- [31,"Deflexão de Ar Acima e Abaixo \"SIM ou NÂO\"","EX: SIM ou NÃO",'base',"Se a aleta movimenta o ar para cima e para baixo (direcionador horizontal na base).",u=>sn(v(u,'CL'))],
- [32,"Deflexão de Ar Acima e Abaixo \"Automático ou Manual\"","EX: AUTOMATICO ou MANUAL",'regra',"Regra do Produto: automático em split, multi split, cassete e piso e teto; manual na janela.",(u,k)=>u.__panel?'N/A':(['Split Hi-Wall','Multi Split','Cassete','Piso e Teto'].includes(k.group)?'Automático':k.group==='Janela'?'Manual':MISSING),true],
- [33,"Deflexão de Ar Direita e Esquerda \"SIM ou NÃO\"","EX: SIM ou NÃO",'regra',"Regra do Produto: a janela tem ajuste manual (Sim); split não tem; portátil não se aplica. Nos demais vale a base.",(u,k)=>u.__panel?'N/A':(k.group==='Janela'?'Sim':['Split Hi-Wall','Multi Split'].includes(k.group)?'Não':k.group==='Portátil'?'Não aplicável':sn(v(k.evap,'CM'))),true],
- [34,"Deflexão de Ar Direita e Esquerda \"Automático ou Manual\"","EX: AUTOMATICO ou MANUAL",'regra',"Regra do Produto: split não tem; janela é manual; portátil não se aplica. Cassete e piso e teto seguem a base (sem direcionador lateral = não possui).",(u,k)=>u.__panel?'N/A':(['Split Hi-Wall','Multi Split'].includes(k.group)?'Não possui':k.group==='Janela'?'Manual':k.group==='Portátil'?'Não aplicável':sn(v(k.evap,'CM'))==='Não'?'Não possui':MISSING),true],
- [35,"Material da Serpentina - cobre Sim / Não","",'base',"Material dos tubos do trocador de calor.",u=>v(u,'BI')],
- [36,"Controle Remoto? Sim / Não","",'base',"Se acompanha controle remoto.",u=>sn(v(u,'BX'))],
- [37,"Controle Remoto Iluminado? Sim / Não","",'regra',"Regra do Produto: sim em todos os produtos que têm controle remoto.",(u,k)=>u.__panel?'N/A':(sn(v(k.evap,'BX'))==='Sim'?'Sim':'Não possui controle'),true],
- [38,"Nível de Ruído Interno (db)","",'base',"Ruído da evaporadora em dB(A).",u=>v(u,'BG')],
- [39,"Nível de Ruído Externo (db)","",'base',"Ruído da condensadora em dB(A).",u=>v(u,'BH')],
- [40,"Diâmetro de Linha Sucção (pol)","",'base',"Tubo de gás (sucção), o mais grosso dos dois. Na base é a linha de gás.",u=>v(u,'CX')],
- [41,"Diâmetro de Linha Líquido (pol)","",'base',"Tubo de líquido, o mais fino dos dois.",u=>v(u,'CW')],
- [42,"Garantia do Produto - informar a garantia legal e se instalado por credenciado","COLOCAR CONFORME O MANUAL DO PRODUTO",'regra',"Garantia do produto e do compressor juntas.",u=>{const a=v(u,'CN'),b=v(u,'CO');const p=[a,b].filter(x=>x!==MISSING&&x!=='N/A');return p.length?p.join(' + '):a}],
- [43,"Eficiencia Energética EER / IDRS","",'base',"Índice de eficiência sazonal. Quanto maior, mais econômico.",u=>{const b=v(u,'AU');return typeof b==='number'?nfmt(b):b}],
- [44,"Tipo do Condensador (Horizontal/Vertical)","",'regra',"Regra do Produto: vertical só na linha Eco Plus II; horizontal no restante de split, multi split, cassete e piso e teto; não se aplica a janela e portátil.",(u,k)=>u.__panel?'N/A':(['Janela','Portátil'].includes(k.group)?'Não aplicável':k.line==='Eco Plus II'?'Vertical':'Horizontal'),true],
- [45,"Largura do Produto SEM embalagem (cm)","",'regra',"Convertido de mm (base) para cm.",u=>cm(v(u,'AG'))],
- [46,"Altura do Produto SEM embalagem (cm)","",'regra',"Convertido de mm para cm.",u=>cm(v(u,'AH'))],
- [47,"Profundidade do Produto SEM embalagem (cm)","",'regra',"Convertido de mm para cm.",u=>cm(v(u,'AI'))],
- [48,"Largura do Produto COM embalagem (cm)","",'regra',"Convertido de mm para cm.",u=>cm(v(u,'AJ'))],
- [49,"Altura do Produto COM embalagem (cm)","",'regra',"Convertido de mm para cm.",u=>cm(v(u,'AK'))],
- [50,"Profundidade do Produto COM embalagem (cm)","",'regra',"Convertido de mm para cm.",u=>cm(v(u,'AL'))],
- [51,"Peso Líquido","",'base',"Peso da unidade sem embalagem, em kg.",u=>v(u,'AE')],
- [52,"Peso Bruto","",'base',"Peso com embalagem, em kg.",u=>v(u,'AF')],
- [53,"Conteúdo da Embalagem","",'base',"O que vem na caixa.",u=>v(u,'DP')],
- [54,"Timer? Sim / Não","",'base',"Programação para ligar ou desligar.",u=>sn(v(u,'CD'))],
- [55,"Regula Velocidade de Ventilação?  Sim / Não","",'base',"Se a velocidade do ventilador pode ser ajustada.",u=>sn(v(u,'BV'))],
- [56,"Sleep? Sim / Não","",'base',"Modo noturno que ajusta a temperatura aos poucos.",u=>sn(v(u,'CS'))],
- [57,"Swing? Sim / Não","",'base',"Aletas oscilando automaticamente.",u=>sn(v(u,'CE'))],
- [58,"Memória? Sim / Não","",'regra',"Regra do Produto: memória é o reinício automático (Auto Restart) da base.",(u,k)=>u.__panel?'N/A':(sn(v(k.evap,'DK'))==='Sim'?'Sim':sn(v(k.evap,'DK'))==='Não'?'Não':MISSING),true],
- [59,"Turbo? Sim / Não","",'base',"Refrigeração na potência máxima por um período.",u=>sn(v(u,'CI'))],
- [60,"Aviso Limpar Filtro? Sim / Não","",'base',"Lembrete de limpeza do filtro.",u=>sn(v(u,'CJ'))],
- [61,"Filtro Anti-Bactéria? Sim / Não","SIM / Não podendo informar o tipo de filtro também",'base',"Se tem filtro especial além do filtro comum.",u=>sn(v(u,'CA'))],
- [62,"Função Brisa? Sim / Não","",'regra',"Regra do Produto: nenhum produto Hisense tem essa função (é recurso de concorrente).",(u,k)=>u.__panel?'N/A':'Não',true],
- [63,"Proteção Anti-Corrosão? Sim / Não","",'base',"Tratamento contra corrosão, importante no litoral.",u=>sn(v(u,'CK'))],
- [64,"Desumidificação? Sim / Não","",'regra',"Sim quando o produto tem modo Dry ou desumidificador.",u=>{const a=sn(v(u,'CR')),b=sn(v(u,'CU'));if(a===MISSING&&b===MISSING)return MISSING;if(a==='Sim'||b==='Sim')return 'Sim';if(a==='N/A'&&b==='N/A')return 'N/A';return 'Não'}],
- [65,"Indicador de Temperatura na Evaporadora? SIM/NÃO","",'regra',"Sim quando a evaporadora tem display.",u=>{const x=v(u,'BS');if(x===MISSING||x==='N/A')return x;return sn(x)==='Não'?'Não':'Sim'}],
- [66,"Controle de Temperatura Estável? Sim / Não","",'regra',"Regra do Produto: sim em todos os produtos.",(u,k)=>u.__panel?'N/A':'Sim',true],
- [67,"Material da Condensadora - Plástico / Metal","",'base',"Material do gabinete da condensadora.",u=>v(u,'DC')],
- [68,"Capacidade - Min/Nom/Máx (Btu's)","EX: 20.200 / 24.000/  26.500",'regra',"Faixa de capacidade do inverter: mínima, nominal e máxima.",u=>{const a=v(u,'R'),b=v(u,'S'),c=v(u,'T');if([a,b,c].every(x=>x===MISSING))return MISSING;if([a,b,c].every(x=>x==='N/A'||x===MISSING))return 'N/A';return [a,b,c].map(x=>x===MISSING||x==='N/A'||x==null||x===''?'—':nfmt(x,0)).join(' / ')}],
- [69,"Cor da Condensadora","",'base',"Cor do gabinete externo.",(u,k)=>k.cond?v(k.cond,'BF'):'N/A',true],
- [70,"Cor Evaporadora","",'base',"Cor do gabinete interno.",(u,k)=>v(k.evap,'BF'),true],
- [71,"Ideal para Ambiente","",'regra',"Onde o produto é instalado, pelo tipo de produto.",(u,k)=>({'Cassete':'Teto (embutido no forro)','Piso e Teto':'Piso ou teto','Split Hi-Wall':'Parede','Multi Split':k.multiRole==='Condensadora'?'Área externa':'Parede','Janela':'Janela ou parede','Portátil':'Portátil'})[k.group]||MISSING,true],
- [72,"Alimentação de Energia – pela condensadora ou evaporadora","",'regra',"Por qual unidade entra a energia elétrica.",u=>{const x=v(u,'AN');if(x===MISSING||x==='N/A')return x;return /odu/i.test(x)?'Condensadora':/idu/i.test(x)?'Evaporadora':x}],
- [73,"Área de Abrangência (m²)","",'base',"Área aproximada que o produto atende.",u=>v(u,'BA')],
- [74,"Quantidade de Componentes","",'regra',"Quantas unidades formam o produto (evaporadora, condensadora, painel).",(u,k)=>k.units.length,true],
- [75,"Temperatura Mín e Máx (refrigeração/aquecimento)","",'base',"Faixa de temperatura que o controle permite.",u=>v(u,'BU')],
- [76,"Acionamento após queda de energia (Automático/Manual)","",'regra',"Se volta a funcionar sozinho depois de uma queda de energia.",u=>{const x=v(u,'DN');if(x===MISSING||x==='N/A')return x;return sn(x)==='Sim'?'Automático':'Manual'}],
- [77,"Plugue E Tomada (3 pinos 10A (4mm)/ 3 pinos 20A (4,8mm) ) para ar cond. JANELA","",'base',"Tipo de plugue. Splits são ligados por cabo direto.",u=>v(u,'BB')],
- [78,"Comando de Voz SIM/NÃO","Se \"SIM\" Informar quais aplicativos",'regra',"Compatibilidade com Google Assistente ou Alexa.",u=>{const g=sn(v(u,'BM')),a=sn(v(u,'BN'));if(g===MISSING&&a===MISSING)return MISSING;const l=[g==='Sim'?'Google Assistente':null,a==='Sim'?'Alexa':null].filter(Boolean);if(l.length)return 'Sim ('+l.join(', ')+')';return g==='N/A'&&a==='N/A'?'N/A':'Não'}],
- [79,"Conexão Remota Wi-Fi SIM/NÃO","\"SIM\" somente se vier juntamente ao produto, se môdulo adquirido separadamente, sinalizar que tem suporte, más vendido separadamente",'base',"Se o Wi-Fi já vem no produto.",u=>sn(v(u,'BK'))],
- [80,"Código Anatel sistema Wi-Fi","",'base',"Homologação Anatel do módulo Wi-Fi.",u=>v(u,'BO')],
- [81,"Modo Auto Clean? Sim / Não","",'base',"Limpeza automática da evaporadora.",u=>sn(v(u,'CT'))],
- [82,"Modelo/ Descrição","",'base',"Nome comercial de cada unidade.",u=>v(u,'E')],
 ].map(([row,label,hint,tipo,explain,src,kit])=>({row,label,hint,tipo,explain,src,kit}));
 
 const TERMS={7:["Código do SKU no cliente",[]],8:["Código interno (ERP) do cliente",[]],9:["Custo negociado",[]],10:["EAN",["AA"]],11:["Modelo Hisense",["F"]],12:["NCM",["Z"]],13:["Origem fiscal",["L"]],14:["Alíquota de IPI",["AC"]],15:["Alíquota de ICMS",[]],16:["Capacidade nominal de refrigeração",["S"]],17:["Família de capacidade",["F"]],18:["Tensão",["AP"]],19:["Classificação energética Inmetro",["AO"]],20:["Corrente de refrigeração",["AW"]],21:["Corrente de aquecimento",["AX"]],22:["Ciclo",["D"]],23:["Frequência",["AQ"]],24:["Fases",["AR"]],25:["Potência elétrica no aquecimento",[]],26:["Potência elétrica consumida",["AS"]],27:["Vazão de ar",["AZ"]],28:["Gás refrigerante",["K"]],29:["Tipo de compressor",["J"]],30:["Consumo anual de energia",["AV"]],31:["Direcionamento do ar para cima e para baixo",["CL"]],32:["Acionamento do direcionamento vertical",[]],33:["Direcionamento do ar para os lados",["CM"]],34:["Acionamento do direcionamento lateral",[]],35:["Material da serpentina",["BI"]],36:["Controle remoto",["BX"]],37:["Controle remoto iluminado",[]],38:["Ruído da evaporadora",["BG"]],39:["Ruído da condensadora",["BH"]],40:["Linha de gás (sucção)",["CX"]],41:["Linha de líquido",["CW"]],42:["Garantia",["CN", "CO"]],43:["Eficiência energética (EER e IDRS)",["AT", "AU"]],44:["Descarga de ar da condensadora",[]],45:["Largura do produto",["AG"]],46:["Altura do produto",["AH"]],47:["Profundidade do produto",["AI"]],48:["Largura da embalagem",["AJ"]],49:["Altura da embalagem",["AK"]],50:["Profundidade da embalagem",["AL"]],51:["Peso líquido",["AE"]],52:["Peso bruto",["AF"]],53:["Conteúdo da embalagem",["DP"]],54:["Timer",["CD"]],55:["Velocidades do ventilador",["BV"]],56:["Modo Sleep",["CS"]],57:["Swing",["CE"]],58:["Memória de configuração",[]],59:["Turbo",["CI"]],60:["Aviso de limpeza do filtro",["CJ"]],61:["Filtro especial",["CA"]],62:["Função brisa",[]],63:["Proteção anticorrosão",["CK"]],64:["Desumidificação",["CR", "CU"]],65:["Display na evaporadora",["BS"]],66:["Controle de temperatura estável",[]],67:["Material da condensadora",["DC"]],68:["Faixa de capacidade (mín / nom / máx)",["R", "S", "T"]],69:["Cor da condensadora",["BF"]],70:["Cor da evaporadora",["BF"]],71:["Ambiente de instalação",["C"]],72:["Alimentação elétrica",["AN"]],73:["Área atendida",["BA"]],74:["Quantidade de unidades",[]],75:["Faixa de temperatura",["BU"]],76:["Religamento após queda de energia",["DN"]],77:["Plugue",["BB"]],78:["Comando de voz",["BM", "BN"]],79:["Wi-Fi",["BK"]],80:["Homologação Anatel",["BO"]],81:["Auto Clean",["CT"]],82:["Nome comercial",["E"]]};
@@ -550,212 +475,7 @@ function fitText(t,max,keepEnd=''){let s=String(t||'').toUpperCase().replace(/\s
   let e=end;if((w.join(' ')+e).length>max)e=e.replace('EVAPORADORA','EVAP').replace('CONDENSADORA','COND');
   while(w.length>1&&(w.join(' ')+e).length>max)w.pop();return (w.join(' ')+e).trim()}
 const fitModel=(m,max)=>{m=String(m||'');return m.length<=max?m:m.replace(/-/g,'').length<=max?m.replace(/-/g,''):m.replace(/[-\/]/g,'')}
-// Amazon (Vendor Central): textos e regras próprias da planilha de cadastro
-const AMZ={
-  vendor:'HISENSE BR (FOR2, XCV9), br_large_appliances, 2P8CO',
-  split:k=>!!k.cond&&!['Janela','Portátil'].includes(k.group),
-  title:k=>{const d=String(k.desc).replace(/\s*Hisense\s*/i,' ').replace(/\s+/g,' ').trim();return `${d.includes(k.evap.F)?d:d+' '+k.evap.F} Hisense`.slice(0,200)},
-  subcat:k=>k.group==='Janela'?'Ar Condicionado de Janela':k.group==='Multi Split'||k.multiRole?'Ar Condicionado Multi Split':k.group==='Portátil'?'':'Ar Condicionado Split',
-  browse:k=>k.group==='Janela'?'Ar-Condicionado de Janela':k.group==='Portátil'?'Ar-Condicionado Portátil':'Ar-Condicionado Split',
-  itemType:k=>`Ar Condicionado - ${({'Janela':'Janela','Portátil':'Portátil','Cassete':'Cassete','Piso e Teto':'Piso Teto'})[k.group]||'Split'}`,
-  bullet:(k,i)=>{const it=kspFor(tkOf(k)).items;const extra=(typeof featuresOf==='function'?featuresOf([k]):[]).map(f=>({t:f.name,d:f.desc||''}));const key=t=>String(t).toLowerCase().replace(/[^a-z0-9à-ú]+/g,' ').trim().split(' ')[0];const all=[...it,...extra.filter(e=>!it.some(x=>key(x.t)===key(e.t)))];const x=all[i];if(!x)return '';return (x.d?`[${x.t}] ${x.d}`:x.t).slice(0,500)},
-  keywords:k=>{const g=(GROUP_LABEL[k.group]||k.group||'').toLowerCase();const b=nfmt(k.btu);return [...new Set(['ar condicionado','ar-condicionado',`ar condicionado ${g}`,`ar condicionado ${b} btus`,`ar condicionado ${k.ciclo.toLowerCase()}`,X.inverter(k)==='Inverter'?'ar condicionado inverter':'',sn(k.evap.BK)==='Sim'?'ar condicionado wifi':'','hisense',`ar condicionado ${String(k.evap.AP||'').replace(/v$/i,'')}v`])].filter(Boolean).join(', ')},
-  special:k=>{const e=k.evap,l=['Controlado Remotamente'];if(sn(e.BK)==='Sim')l.push('Activado por WiFi');if(sn(e.CS)==='Sim')l.push('Modo silencioso');if(sn(e.CD)==='Sim')l.push('Timer');if(X.ok(e.CA))l.push('Filtro de pó');if(sn(e.CR)==='Sim'||sn(e.CU)==='Sim')l.push('Desumidificador');if(X.inverter(k)==='Inverter')l.push('Inverter');return l.slice(0,5)},
-  filter:k=>{const t=String(k.evap.CA||'')+String(k.evap.CB||'');return /hepa/i.test(t)?'Filtro HEPA':/carv|carbon/i.test(t)?'Filtro de carbono ativado':/prata/i.test(t)?'Filtro de íon de prata':/bact|antimicrob|catequ/i.test(t)?'Filtro de ar antimicrobiano':'Filtro de Malha'},
-  bigBox:k=>k.units.reduce((a,u)=>((X.num(u.AJ)||0)*(X.num(u.AK)||0)*(X.num(u.AL)||0))>((X.num(a.AJ)||0)*(X.num(a.AK)||0)*(X.num(a.AL)||0))?u:a,k.units[0]),
-  box:(k,i,what)=>{if(k.units.length<2)return '';const u=k.units[i];if(!u)return '';return what==='id'?X.ean(u):`${roleOf(k,u)} ${u.F}`}
-};
 const CLI_DEFS={
- adias:{name:'A.Dias',layout:'rows',template:'tpl/adias.b64.txt',sheets:[{sheet:'Padrão',start:3,fields:[
-  F('B','Cod. Fabric.','Modelo Hisense',k=>k.units.map(u=>u.F).join(' / ')),F('C','Descrição','Nome comercial',k=>k.desc),F('D','NCM','NCM',k=>X.ncmD(k.evap)),
-  F('E','Código CST (Origem)','Origem fiscal',k=>X.cst(k.evap)),F('F','Aliq. IPI','Alíquota de IPI',k=>ipiPct(k.evap.AC)),F('G','Aliq. ICMS','Alíquota de ICMS',null),
-  F('H','Bitola Liquida','Linha de líquido',k=>X.raw(k.evap,'CW')),F('I','Bitóla Sucção','Linha de gás (sucção)',k=>X.raw(k.evap,'CX')),F('J','Alimentação','Tensão',k=>X.volt(k.evap)),
-  F('K','Comprimento c/ emb. (ext)','Largura da embalagem',k=>X.num(X.cond(k)&&X.cond(k).AJ)),F('L','Largura c/ emb. (ext)','Profundidade da embalagem',k=>X.num(X.cond(k)&&X.cond(k).AL)),F('M','Altura c/ emb. (ext)','Altura da embalagem',k=>X.num(X.cond(k)&&X.cond(k).AK)),
-  F('N','Comprimento c/ emb. (int)','Largura da embalagem',k=>X.num(X.evapU(k)&&X.evapU(k).AJ)),F('O','Altura c/ emb. (int)','Altura da embalagem',k=>X.num(X.evapU(k)&&X.evapU(k).AK)),F('P','Largura c/ emb. (int)','Profundidade da embalagem',k=>X.num(X.evapU(k)&&X.evapU(k).AL)),
-  F('Q','Comprimento s/ emb. (int)','Largura do produto',k=>X.num(X.evapU(k)&&X.evapU(k).AG)),F('R','Altura s/ emb. (int)','Altura do produto',k=>X.num(X.evapU(k)&&X.evapU(k).AH)),F('S','Largura s/ emb. (int)','Profundidade do produto',k=>X.num(X.evapU(k)&&X.evapU(k).AI)),
-  F('T','Altura s/ emb. (ext)','Altura do produto',k=>X.num(X.cond(k)&&X.cond(k).AH)),F('U','Largura s/ emb. (ext)','Profundidade do produto',k=>X.num(X.cond(k)&&X.cond(k).AI)),F('V','Comprimento s/ emb. (ext)','Largura do produto',k=>X.num(X.cond(k)&&X.cond(k).AG)),
-  F('W','Peso Líquido (ext)','Peso líquido',k=>X.num(X.cond(k)&&X.cond(k).AE)),F('X','Peso Líquido (int)','Peso líquido',k=>X.num(X.evapU(k)&&X.evapU(k).AE)),F('Y','Peso Bruto (int)','Peso bruto',k=>X.num(X.evapU(k)&&X.evapU(k).AF)),F('Z','Peso Bruto (ext)','Peso bruto',k=>X.num(X.cond(k)&&X.cond(k).AF)),
-  F('AA','EAN (int)','EAN',k=>X.ean(X.evapU(k))),F('AB','EAN (ext)','EAN',k=>X.ean(X.cond(k))),F('AC','Vazão de Ar (m³/h) Interno','Vazão de ar',k=>X.raw(X.evapU(k),'AZ')),F('AD','Vazão de Ar (m³/h) Externo','Vazão de ar',null),
-  F('AE','Voltagem','Tensão',k=>X.volt(k.evap)),F('AF','Capacidade','Capacidade nominal de refrigeração',k=>X.num(k.evap.S)||k.btu),F('AG','Class. Energética (Selo Procel)','Classificação energética Inmetro',k=>X.classif(k)+(procelOf(k)==='Sim'?' + Selo Procel':''),'regra'),
-  F('AH','Tecnologia (Inverter ou Convencional)','Tipo de compressor',k=>X.inverter(k),'regra'),F('AI','Ciclo (Frio ou Q/F)','Ciclo',k=>X.cicloQF(k),'regra'),F('AJ','Climatiza até (m²)','Área atendida',k=>X.raw(k.evap,'BA')),
-  F('AK','Gás Refrigerante','Gás refrigerante',k=>X.raw(k.evap,'K')),F('AL','Cor','Cor da evaporadora',k=>X.cor(k.evap)),F('AM','Amperagem (A)','Corrente de refrigeração',k=>X.raw(k.evap,'AY')||X.raw(k.evap,'AW')),
-  F('AN','IDRS','Eficiência energética (EER e IDRS)',k=>X.raw(k.evap,'AU')),F('AO','Consumo (kWh/mês)','Consumo anual de energia',k=>{const n=X.num(k.evap.AV);return n===''?'':Math.round(n/12*10)/10},'regra'),
-  F('AP','Deflexão de Ar (Acima / Abaixo)','Direcionamento do ar para cima e para baixo',k=>X.sn(k.evap,'CL')),F('AQ','Deflexão de Ar (Direita / Esquerda)','Direcionamento do ar para os lados',k=>['Split Hi-Wall','Multi Split'].includes(k.group)?'Não':k.group==='Janela'?'Sim':X.sn(k.evap,'CM'),'regra'),
-  F('AR','Controle Remoto','Controle remoto',k=>X.sn(k.evap,'BX')),F('AS','Sensor de Presença','Sensor de presença',k=>X.sn(k.evap,'DG')||'Não'),F('AT','Filtro Anti-Pó','Filtro especial',k=>X.ok(k.evap.CA)?'Sim':''),
-  F('AU','Filtro Anti-Bactéria','Filtro especial',k=>/bact|prata|ag\+|catequ|hepa/i.test(String(k.evap.CA||'')+String(k.evap.CB||''))?'Sim':'Não','regra'),F('AV','Filtro Desodorizador','Filtro especial',k=>/desodor|carv|catequ/i.test(String(k.evap.CA||''))?'Sim':'Não','regra'),
-  F('AW','Auto Diagnóstico','Autodiagnóstico',k=>X.sn(k.evap,'DL')),F('AX','Função Automático','Modos de operação',k=>/auto/i.test(String(k.evap.CF||''))?'Sim':'Não','regra'),F('AY','Função Timer','Timer',k=>X.sn(k.evap,'CD')),
-  F('AZ','Função Sleep','Modo Sleep',k=>X.sn(k.evap,'CS')),F('BA','Desumidificação','Desumidificação',k=>X.snAny(k,['CR','CU']),'regra'),F('BB','Reinício Automático','Religamento após queda de energia',k=>X.sn(k.evap,'DK')),
-  F('BC','Proteção Anti-Corrosão','Proteção anticorrosão',k=>X.sn(k.evap,'CK')||X.sn(X.cond(k),'CK')),F('BD','Fabrica no Brasil','Fabricação',k=>/brasil/i.test(String(k.evap.M||''))?'Sim':'Não','regra'),F('BE','Ponto de Drenagem','Ponto de drenagem',null),
-  F('BF','Comp. Max. de Interligação (m)','Distância máxima entre unidades',k=>X.raw(k.evap,'CZ')),F('BG','Desnível Max. de Interligação (m)','Desnível máximo',k=>X.raw(k.evap,'CY')),
-  F('BH','Nível de Ruído Max. Interno','Ruído da evaporadora',k=>X.raw(X.evapU(k),'BG')),F('BI','Nível de Ruído Max. Externo','Ruído da condensadora',k=>X.raw(X.cond(k),'BH')),
-  F('BJ','Garantia Equipamento','Garantia',k=>X.raw(k.evap,'CN')),F('BK','Garantia Compressor','Garantia',k=>X.raw(k.evap,'CO')),F('BL','Serpentina','Material da serpentina',k=>X.raw(k.evap,'BI')),
-  F('BM','NCM Painel','NCM',k=>X.ncmD(k.panel)),F('BN','EAN Painel','EAN',k=>X.ean(k.panel)),F('BO','Cód Fabricante Painel','Modelo Hisense',k=>k.panel?k.panel.F:''),
-  F('BP','Peso Bruto Painel','Peso bruto',k=>X.num(k.panel&&k.panel.AF)),F('BQ','Peso Liquido Painel','Peso líquido',k=>X.num(k.panel&&k.panel.AE)),
-  F('BR','Altura c/ Embalagem Painel','Altura da embalagem',k=>X.num(k.panel&&k.panel.AK)),F('BS','Largura c/ Embalagem Painel','Profundidade da embalagem',k=>X.num(k.panel&&k.panel.AL)),F('BT','Comprimento c/ Embalagem Painel','Largura da embalagem',k=>X.num(k.panel&&k.panel.AJ)),
-  F('BU','Altura s/ Embalagem Painel','Altura do produto',k=>X.num(k.panel&&k.panel.AH)),F('BV','Largura s/ Embalagem Painel','Profundidade do produto',k=>X.num(k.panel&&k.panel.AI)),F('BW','Comprimento s/ Embalagem Painel','Largura do produto',k=>X.num(k.panel&&k.panel.AG)),
-  F('BX','Classificação do Inmetro','Classificação energética Inmetro',k=>X.raw(k.evap,'AO'))]}]},
-
- belmicro:{name:'Bel Micro',layout:'rows',perUnit:true,template:'tpl/belmicro.b64.txt',sheets:[{sheet:'Comprebel',start:4,fields:[
-  F('B','SKU BELMICRO','Código do SKU no cliente',null,'cliente'),F('C','Cód. Fabricante','Modelo Hisense',(u)=>u.F),F('D','Modelo','Modelo Hisense',(u)=>u.F),
-  F('E','Razão Social','Fornecedor',()=>FORN.razao),F('F','Marca','Marca',()=>FORN.marca),F('G','Descrição Produto (Título)','Nome comercial',(u,k)=>X.ok(u.E)?String(u.E).trim():k.desc),
-  F('H','EAN13','EAN',u=>X.ean(u)),F('I','NCM','NCM',u=>X.ncmDot(u)),F('J','CEST','CEST',u=>X.cestDot(u)),F('K','CST','Origem fiscal',u=>X.cst(u)),
-  F('L','Voltagem','Tensão',u=>X.volt(u)),F('M','Fase','Fases',u=>{const x=String(u.AR||'').toLowerCase();return x.includes('mono')?'Monofásico':x.includes('tri')?'Trifásico':x.includes('bi')?'Bifásico':''}),
-  F('N','Cor','Cor da evaporadora',u=>X.cor(u)),F('O','Gás','Gás refrigerante',u=>X.raw(u,'K')),F('P','Ciclo','Ciclo',(u,k)=>k.ciclo),
-  F('Q','Nível de Ruído','Ruído da evaporadora',(u,k)=>roleOf(k,u)==='Condensadora'?X.raw(u,'BH'):X.raw(u,'BG')),F('R','Serpentina (Cobre ou Alumínio)','Material da serpentina',u=>X.raw(u,'BI')),
-  F('S','Dimensões Embalagem (AxLxP cm)','Altura da embalagem',u=>X.dims(u,'AK','AJ','AL',n=>nfmt(n/10))),F('T','Peso Bruto (kg)','Peso bruto',u=>X.num(u.AF)),
-  F('U','Dimensões Produto (AxLxP cm)','Altura do produto',u=>X.dims(u,'AH','AG','AI',n=>nfmt(n/10))),F('V','Peso Líquido (kg)','Peso líquido',u=>X.num(u.AE)),
-  F('W','Garantia Fabricação','Garantia',u=>X.raw(u,'CN')),F('X','Código de Homologação ANATEL','Homologação Anatel',u=>X.raw(u,'BO')),F('Y','Classificação INMETRO','Classificação energética Inmetro',(u,k)=>X.classif(k),'regra'),
-  F('Z','Características do produto','Descrição curta',(u,k)=>X.raw(tkOf(k).evap,'NC')),F('AA','Link Site Fabricante','Site',()=>FORN.site),F('AB','Imagem 1000x1000','Imagem',null)]}]},
-
- bemol:{name:'Bemol',layout:'rows',unitRows:true,template:'tpl/bemol.b64.txt',sheets:[
-  {sheet:'FRENTE',start:2,fields:[
-   F('A','EAN','EAN',k=>X.ean(k.evap)),F('B','Grupo de mercadorias','Grupo de mercadorias',null,'cliente'),F('C','Fornecedor','Fornecedor',()=>FORN.razao),
-   F('D','Código do fabricante','Modelo Hisense',k=>k.units.map(u=>u.F).join(' / ')),F('E','Código antecessor','Código antecessor',null,'cliente'),F('F','Marca','Marca',()=>FORN.marca),
-   F('G','Descrição curta','Nome comercial',k=>k.desc),F('H','Nº CRT. 40','Nº CRT. 40',null),F('I','Descrição longa','Descrição curta',k=>X.raw(tkOf(k).evap,'NC')),
-   F('N','NCM','NCM',k=>X.ncmD(k.evap)),F('O','Origem (0 Nacional, 1 Importado, 2 Nacionalizado)','Origem fiscal',k=>{const c=X.cst(k.evap);return c===''?'':[0,3,4,5,8].includes(c)?0:[2,7].includes(c)?2:1},'regra'),
-   KL(F('P','VOL','Quantidade de unidades',k=>k.units.length,'regra')),F('Q','Caixa master','Caixa master',()=>1),F('R','Custo','Custo negociado',null),F('S','Venda','Preço de venda',null),F('X','Montável','Montável',null)]},
-  {sheet:'VERSO-CARACTERÍSTICAS',start:2,fields:[
-   F('A','EAN','EAN',k=>X.ean(k.evap)),F('B','Grupo','Grupo de mercadorias',null,'cliente'),F('C','Peso bruto (soma das caixas)','Peso bruto',k=>X.soma(k,'AF'),'regra'),F('D','Peso líquido (soma)','Peso líquido',k=>X.soma(k,'AE'),'regra'),
-   F('E','Comprimento (cm)','Largura da embalagem',k=>X.porUnidade(k,u=>X.cm(u,'AJ')),'regra'),F('F','Largura (cm)','Profundidade da embalagem',k=>X.porUnidade(k,u=>X.cm(u,'AL')),'regra'),F('G','Altura (cm)','Altura da embalagem',k=>X.porUnidade(k,u=>X.cm(u,'AK')),'regra'),
-   F('H','Código','Modelo Hisense',k=>k.units.map(u=>u.F).join(' / ')),F('I','Garantia','Garantia',k=>X.raw(k.evap,'CN')),
-   F('J','Característica 1','Diferenciais',k=>X.ksp(k)[0]||''),F('K','Característica 2','Diferenciais',k=>X.ksp(k)[1]||''),F('L','Característica 3','Diferenciais',k=>X.ksp(k)[2]||''),F('M','Característica 4','Diferenciais',k=>X.ksp(k)[3]||''),F('N','Característica 5','Diferenciais',k=>featuresOf([k]).map(f=>f.name).slice(0,6).join(', '))]}]},
-
- climario:{name:'Climario',layout:'rows',unitRows:true,template:'tpl/climario.b64.txt',clearRows:[5,6],sheets:[{sheet:'HWI_HISENSE',start:5,fields:[
-  F('B','SKU','Código do SKU no cliente',null,'cliente'),F('C','CNPJ Faturamento','CNPJ',()=>FORN.cnpj),F('D','Razão Social','Fornecedor',()=>FORN.razao),
-  F('E','Cód. Fabricante','Modelo Hisense',k=>k.units.map(u=>u.F).join(' / ')),F('F','Modelo','Modelo Hisense',k=>k.evap.F),F('G','Marca','Marca',()=>FORN.marca),
-  F('H','Descrição Produto (Protheus)','Nome comercial',k=>k.desc),F('I','Descrição Produto (Vtex)','Nome comercial',k=>k.desc),F('J','Voltagem','Tensão',k=>X.volt(k.evap)),F('K','Cor','Cor da evaporadora',k=>X.cor(k.evap)),
-  F('L','EAN13','EAN',k=>X.ean(k.evap)),F('M','UF Origem Faturamento','UF',()=>FORN.uf),F('N','Custo','Custo negociado',null),F('O','IPI','Alíquota de IPI',k=>X.ipiFrac(k.evap)),
-  F('P','ICMS ES','Alíquota de ICMS',null),F('Q','ICMS MG','Alíquota de ICMS',null),F('R','ICMS PB','Alíquota de ICMS',null),F('S','ICMS RJ','Alíquota de ICMS',null),F('T','PIS','PIS',null),F('U','COFINS','COFINS',null),
-  F('V','NCM','NCM',k=>X.ncmD(k.evap)),F('W','Caixa Master','Caixa master',()=>1),F('X','Modalidade Frete','Frete',null),
-  F('Y','Dimensões c/ embalagem (AxLxP cm)','Altura da embalagem',k=>X.porUnidade(k,u=>X.dims(u,'AK','AJ','AL',n=>nfmt(n/10))),'regra'),F('Z','Peso g (com embalagem)','Peso bruto',k=>{const s=X.soma(k,'AF');return s===''?'':Math.round(s*1000)},'regra'),
-  F('AA','Dimensões s/ embalagem (AxLxP cm)','Altura do produto',k=>X.porUnidade(k,u=>X.dims(u,'AH','AG','AI',n=>nfmt(n/10))),'regra'),F('AB','Peso g (sem embalagem)','Peso líquido',k=>{const s=X.soma(k,'AE');return s===''?'':Math.round(s*1000)},'regra'),
-  F('AC','Garantia Fabricação','Garantia',k=>X.raw(k.evap,'CN')),F('AD','SAC','SAC',k=>String(X.raw(k.evap,'DO')).replace(/\n/g,'  ')),F('AE','Características do Produto','Diferenciais',k=>X.ksp(k).map(t=>'• '+t).join('  ')),
-  F('AF','Procel','Selo Procel',k=>procelOf(k),'regra'),F('AG','Classificação INMETRO','Classificação energética Inmetro',k=>X.classif(k),'regra'),F('AH','Link Site Fabricante','Site',()=>FORN.site),F('AI','Link Imagem 1000x1000','Imagem',null)]}]},
-
- magalu:{name:'Magazine Luiza',layout:'rows',unitRows:true,template:'tpl/magalu.b64.txt',clearRows:[4],sheets:[{sheet:'Modelo Cadastro',start:4,fields:[
-  F('A','ID','Sequência',(k,i)=>i+1),F('B','Setor','Setor',()=>'AR E VENTILAÇÃO'),F('C','Tipo de Cadastro','Tipo de cadastro',null,'cliente'),F('D','Sortido','Sortido',()=>'NÃO'),F('E','Permite Consignado?','Consignado',()=>'NÃO'),
-  F('F','Kit','Kit',()=>'NÃO'),KL(F('G','Multi-Volume','Quantidade de unidades',k=>k.units.length>1?'SIM':'NÃO','regra')),F('H','Tem especificação?','Especificação',()=>'NÃO'),
-  F('I','CNPJ','CNPJ',()=>FORN.cnpj),F('J','Razão Social','Fornecedor',()=>FORN.razao),F('K','Cidade/UF','UF',null),F('L','Ramo de Atividade','Ramo',()=>'Industrial'),
-  F('P','Linha','Categoria do cliente',()=>'AR - CONDICIONADOR DE AR'),
-  F('Q','Família','Categoria do cliente',k=>({'Cassete':'AR CONDICIONADO COMERCIAL','Piso e Teto':'AR CONDICIONADO COMERCIAL','Janela':'AR CONDICIONADO JANELA','Portátil':'AR CONDICIONADO PORTATIL'})[k.group]||'AR CONDICIONADO SPLIT','regra'),
-  F('R','Grupo','Categoria do cliente',k=>k.group==='Cassete'?'CASSETE':k.group==='Piso e Teto'?'PISO TETO':k.group==='Janela'?(/mec/i.test(String(k.evap.E||'')+String(k.evap.BS||''))||k.evap.F==='AW-07CMBRUGU00'?'MECANICO':'ELETRONICO'):k.group==='Portátil'?'PORTATIL - ON/OFF':`${X.inverter(k)==='Inverter'?'INVERTER':'ON-OFF'} - ${k.ciclo==='Frio'?'FRIO':'QUENTE-FRIO'}`,'regra'),
-  F('S','Subgrupo','Ciclo',k=>k.ciclo==='Frio'?'FRIO':'QUENTE-FRIO','regra'),F('T','Capacidade','Família de capacidade',k=>`${nfmt(k.group==='Janela'||k.group==='Portátil'?(X.num(k.evap.S)||k.btu):k.btu)} BTUS`,'regra'),
-  F('U','Especificação','Tensão',k=>{const v=String(k.evap.AP||'');return /bivolt/i.test(v)?'BIVOLT':/^1[12]/.test(v)?'110V':/^2[12]/.test(v)?'220V':'NA'},'regra'),F('V','Tipo de produto','Tipo de produto',k=>'AR CONDICIONADO'),
-  F('W','Tipo de experiência','Tipo',()=>'FISICO'),F('X','Código tipo de serviço','Tipo',()=>'0'),
-  F('Y','Descrição 40 caracteres','Nome comercial',k=>fitText(String(k.baseDesc||k.desc).replace(k.evap.F,''),40,k.role||''),'regra'),F('Z','Descrição resumida','Nome comercial',k=>fitText(`${GROUP_LABEL[k.group]||k.group} ${nfmt(k.btu)} BTUs`,40,k.role||''),'regra'),
-  F('AA','Modelo 15 caracteres','Modelo Hisense',k=>fitModel(k.evap.F,15)),F('AB','Referência 15 caracteres','Modelo Hisense',k=>fitModel(k.cond?k.cond.F:k.evap.F,15)),F('AC','Cor','Cor da evaporadora',k=>X.cor(k.evap)),
-  F('AD','Garantia em meses','Garantia',k=>X.garMeses(k.evap),'regra'),F('AE','Produto prazo validade','Validade',()=>'NÃO'),
-  F('AJ','Classificação fiscal','NCM',k=>X.ncmDot(k.evap)),F('AK','CEST','CEST',k=>X.cestDot(k.evap)),F('AL','IPI','Alíquota de IPI',k=>X.ipiNum(k.evap)),
-  F('AM','Origem','Origem fiscal',k=>{const c=X.cst(k.evap);return ['0-NACIONAL','1-IMP DIRETO','2-IMP AD INT','3-NAC SUP40 I70','4-NAC PPB','5-NAC INF40','6-IMP DIR CAMEX','7-IMP INT CAMEX','8-NAC SUP70'][c]||''},'regra'),
-  F('AO','PPB / SUFRAMA?','Origem fiscal',k=>X.cst(k.evap)===4?'SIM':'NÃO','regra'),F('AR','EAN','EAN',k=>X.ean(k.evap)),F('AS','GTIN/EAN','EAN',k=>X.ean(k.evap)),F('AT','Possui caixa mãe','Caixa master',()=>'NÃO'),
-  F('AV','Peso kg (soma das caixas)','Peso bruto',k=>X.soma(k,'AF'),'regra'),F('AW','A (cm)','Altura da embalagem',k=>X.porUnidade(k,u=>X.cm(u,'AK')),'regra'),F('AX','L (cm)','Largura da embalagem',k=>X.porUnidade(k,u=>X.cm(u,'AJ')),'regra'),F('AY','C (cm)','Profundidade da embalagem',k=>X.porUnidade(k,u=>X.cm(u,'AL')),'regra'),
-  F('BC','Preço de custo','Custo negociado',null),F('BD','Preço de venda','Preço de venda',null)]}]},
-
- casasbahia:{name:'Casas Bahia',layout:'rows',unitRows:true,template:'tpl/casasbahia.b64.txt',sheets:[{sheet:'Inclusão',start:9,fields:[
-  F('C','Descrição do produto','Nome comercial',k=>k.desc.toUpperCase()),F('J','EAN tributário','EAN',k=>X.ean(k.evap)),F('M','Setor','Categoria do cliente',null,'cliente'),
-  F('N','Espécie','Categoria do cliente',null,'cliente'),F('O','Sub espécie','Categoria do cliente',null,'cliente'),F('Q','Descrição modelo (15)','Modelo Hisense',k=>fitModel(k.evap.F,15)),
-  F('S','Origem do produto','Origem fiscal',k=>{const c=X.cst(k.evap);return ['0-Nacional-Exceto as indicadas Cód 3 a 5','1-Estrangeira -Importação direta, exceto a indicada no código 6','2-Estrangeira -Adquirida no mercado interno, exceto a indicada no código 7','3-Nacional-Mercadoria com conteúdo de importação superior a 40%','4-Nacional-Produção em conformidade com os processos produtivos básicos','5-Nacional-Mercadoria com conteúdo de importação inferior ou igual a 40%','6-Estrangeira -Importação direta, sem similar nacional','7-Estrangeira -Adquirida mercado interno, sem similar nacional','8-Nacional -Mercadoria com conteúdo de importação superior a 70%'][c]||''},'regra'),
-  F('T','Tipo de mercadoria','Tipo',()=>'1-Normal'),F('U','Modalidade','Modalidade',()=>'2-Pesado'),F('AH','Fabricante/Revendedor','Fornecedor',()=>'Fabricante'),
-  F('AM','Garantia fornecedor (meses)','Garantia',k=>X.garMeses(k.evap),'regra'),F('AN','Código produto fornecedor','Modelo Hisense',k=>{const j=k.units.map(u=>u.F).join('/');return j.length<=35?j:fitModel(j,35)}),
-  F('AO','Código NCM','NCM',k=>X.ncmD(k.evap)),F('AQ','PPB','Origem fiscal',k=>X.cst(k.evap)===4?'Sim':'Não','regra'),F('AS','Código CEST','CEST',k=>X.cestD(k.evap)),F('AT','MP do Bem','MP do Bem',()=>'Não'),
-  F('AU','Taxa IPI (%)','Alíquota de IPI',k=>X.ipiNum(k.evap)),KL(F('AV','Volume embalagem unitário','Quantidade de unidades',k=>k.units.length,'regra')),F('AW','Qtde caixa master','Caixa master',()=>1),F('AX','Qtde unidade no pack','Caixa master',()=>1),
-  F('AY','Embalagem altura (m)','Altura da embalagem',k=>X.porUnidade(k,u=>X.m(u,'AK')),'regra'),F('AZ','Embalagem largura (m)','Largura da embalagem',k=>X.porUnidade(k,u=>X.m(u,'AJ')),'regra'),F('BA','Embalagem profundidade (m)','Profundidade da embalagem',k=>X.porUnidade(k,u=>X.m(u,'AL')),'regra'),
-  F('BB','Produto altura (m)','Altura do produto',k=>X.porUnidade(k,u=>X.m(u,'AH')),'regra'),F('BC','Produto largura (m)','Largura do produto',k=>X.porUnidade(k,u=>X.m(u,'AG')),'regra'),F('BD','Produto profundidade (m)','Profundidade do produto',k=>X.porUnidade(k,u=>X.m(u,'AI')),'regra'),
-  F('BF','Peso bruto (kg, soma)','Peso bruto',k=>X.soma(k,'AF'),'regra'),F('BG','Peso líquido (kg, soma)','Peso líquido',k=>X.soma(k,'AE'),'regra'),F('BH','Unidade de venda','Unidade',()=>'P-Peça'),
-  F('BZ','Voltagem','Tensão',k=>{const v=String(k.evap.AP||'');return /bivolt/i.test(v)?'3 - Bivolt':/^1[12]/.test(v)?'1 - 110 Volts':/^2[12]/.test(v)?'2 - 220 Volts':'   - Não se aplica'},'regra'),F('CB','Descrição da cor','Cor da evaporadora',k=>X.cor(k.evap)),
-  F('D','Preço sugestão','Preço de venda',null),F('F','Custo à vista','Custo negociado',null)]}]},
-
- telerio:{name:'Tele Rio',layout:'vertical',noteSpan:[2,3],noteHeight:60,template:'tpl/telerio.b64.txt',sheet:'FICHA DE CADASTRO',col:'C',fields:[
-  F(5,'Descrição','Nome comercial',k=>k.desc),F(6,'SKU','Modelo Hisense',k=>k.evap.F),F(7,'NCM','NCM',k=>X.ncmDot(k.evap)),F(8,'CEST','CEST',k=>X.cestDot(k.evap)),
-  F(9,'Modelo','Modelo Hisense',k=>k.units.map(u=>u.F).join(' / ')),F(10,'Cor','Cor da evaporadora',k=>X.cor(k.evap)),F(11,'EAN','EAN',k=>X.porUnidade(k,u=>X.ean(u)),'regra'),
-  F(12,'CST','Origem fiscal',k=>X.cst(k.evap)),F(13,'Origem','Origem fiscal',k=>X.nacImp(k.evap),'regra'),F(14,'IPI%','Alíquota de IPI',k=>ipiPct(k.evap.AC)),F(15,'MVA','MVA',null),F(16,'ICM%','Alíquota de ICMS',null),
-  F(17,'Voltagem','Tensão',k=>X.volt(k.evap)),F(18,'Profundidade (cm, com embalagem)','Profundidade da embalagem',k=>X.porUnidade(k,u=>X.cm(u,'AL')),'regra'),F(19,'Altura (cm, com embalagem)','Altura da embalagem',k=>X.porUnidade(k,u=>X.cm(u,'AK')),'regra'),
-  F(20,'Largura (cm, com embalagem)','Largura da embalagem',k=>X.porUnidade(k,u=>X.cm(u,'AJ')),'regra'),F(21,'Peso (kg, bruto)','Peso bruto',k=>X.porUnidade(k,u=>X.num(u.AF)),'regra'),
-  F(22,'Potência','Potência elétrica consumida',k=>[X.ok(k.evap.S)?`${nfmt(k.evap.S)} BTU/h`:'',X.ok(k.evap.AS)?`${k.evap.AS} W`:''].filter(Boolean).join(' · '),'regra')]},
-
-
- amazon:{name:'Amazon',layout:'rows',template:'tpl/amazon.b64.txt',clearRows:[7],sheets:[{sheet:'Modelo-AIR_CONDITIONER',start:7,fields:[
-  F('A','Código do fornecedor','Código do fornecedor na Amazon',()=>AMZ.vendor),F('B','SKU do fornecedor','Modelo Hisense',k=>k.evap.F),F('C','Tipo de produto','Tipo',()=>'AIR_CONDITIONER'),
-  F('H','Nome do Produto','Nome comercial',k=>AMZ.title(k),'regra'),F('J','Nome da marca','Marca',()=>'Hisense'),F('K','Tipo de ID externo','EAN',()=>'EAN'),F('L','ID externo do produto (EAN)','EAN',k=>X.ean(k.evap)),
-  F('O','Categoria do produto','Categoria do cliente',()=>'Aparelhos de Ar Condicionado'),F('P','Subcategoria do produto','Categoria do cliente',k=>AMZ.subcat(k),'regra'),F('Q','Caminho de navegação','Categoria do cliente',k=>AMZ.browse(k),'regra'),
-  F('V','Nível de pacote','Embalagem',()=>'Unidade'),F('W','Embalagem contém (qtd.)','Embalagem',()=>1),F('X','Embalagem contém (SKU)','Modelo Hisense',k=>k.evap.F),
-  F('Y','Número do modelo','Modelo Hisense',k=>k.evap.F),F('Z','Nome do modelo','Linha comercial',k=>k.lineName||k.line||''),F('AA','Fabricante','Marca',()=>'Hisense'),
-  F('AL','Tópico 1','Diferenciais',k=>AMZ.bullet(k,0),'regra'),F('AM','Tópico 2','Diferenciais',k=>AMZ.bullet(k,1),'regra'),F('AN','Tópico 3','Diferenciais',k=>AMZ.bullet(k,2),'regra'),F('AO','Tópico 4','Diferenciais',k=>AMZ.bullet(k,3),'regra'),F('AP','Tópico 5','Diferenciais',k=>AMZ.bullet(k,4),'regra'),
-  F('AQ','Palavras-chave de pesquisa','Palavras-chave',k=>AMZ.keywords(k),'regra'),
-  F('AR','Característica especial 1','Funções',k=>AMZ.special(k)[0]||'','regra'),F('AS','Característica especial 2','Funções',k=>AMZ.special(k)[1]||'','regra'),F('AT','Característica especial 3','Funções',k=>AMZ.special(k)[2]||'','regra'),F('AU','Característica especial 4','Funções',k=>AMZ.special(k)[3]||'','regra'),F('AV','Característica especial 5','Funções',k=>AMZ.special(k)[4]||'','regra'),
-  F('BC','Quantidade de itens','Embalagem',()=>1),F('BD','Nome do tipo de produto','Tipo de produto',k=>AMZ.itemType(k),'regra'),F('BE','Descrição do produto','Descrição longa',k=>String(X.raw(tkOf(k).evap,'N')||X.raw(tkOf(k).evap,'NC')).replace(/\s*\n\s*/g,' ')),
-  F('BF','Mapa de cores','Cor da evaporadora',k=>/branc/i.test(k.evap.BF||'')?'Branco':/pret/i.test(k.evap.BF||'')?'Preto':'Branco','regra'),F('BG','Cor','Cor da evaporadora',k=>{const c=String(k.evap.BF||'Branco');return c.charAt(0).toUpperCase()+c.slice(1).toLowerCase()}),
-  F('BI','Número da peça','Modelo Hisense',k=>k.evap.F),F('BJ','Tipo de garantia','Garantia',()=>'Limitada'),F('BL','Autorizado pelo OEM','Marca',()=>'Sim'),F('BM','Nº da peça equivalente OEM','Modelo Hisense',k=>k.evap.F),
-  F('BR','Origem da mercadoria','Origem fiscal',k=>X.cst(k.evap)),F('BS','Tipo de filtro','Filtro especial',k=>AMZ.filter(k),'regra'),F('BT','Fonte de energia','Alimentação',()=>'Elétrico com fio'),
-  F('BV','Capacidade','Capacidade nominal de refrigeração',k=>X.num(k.evap.S)||k.btu),F('BW','Unidade de capacidade','Capacidade',()=>'Litros'),
-  F('BX','Desempenho sazonal (IDRS)','Eficiência energética (EER e IDRS)',k=>X.num(k.evap.AU)),F('BY','Eficiência','Eficiência energética (EER e IDRS)',k=>X.num(k.evap.AU)),
-  F('BZ','Fator de forma','Tipo de produto',k=>({'Janela':'Stand-alone','Portátil':'Portátil','Cassete':'Cassete'})[k.group]||'Minisplit','regra'),
-  F('CA','Potência (W)','Potência elétrica consumida',k=>X.num(k.evap.AS)),F('CB','Unidade de potência','Potência',()=>'Watts'),F('CC','Voltagem','Tensão',k=>{const n=parseInt(String(k.evap.AP||''),10);return isFinite(n)?n:''}),F('CD','Unidade de voltagem','Tensão',()=>'Volts'),
-  F('CE','Potência de refrigeração','Capacidade nominal de refrigeração',k=>X.num(k.evap.S)||k.btu),F('CF','Unidade de refrigeração','Capacidade',()=>'BTUs'),F('CG','Pontuação do produto','Tipo',()=>'Ar condicionado'),
-  F('CH','Tipo de instalação','Tipo de produto',k=>k.group==='Janela'?'Janela':k.group==='Portátil'?'':'Split','regra'),F('CI','Orientação','Tipo',()=>'Horizontal'),F('CJ','Contagem de unidades (tipo)','Embalagem',()=>'unidade'),F('CK','Contagem de unidades','Embalagem',()=>1),
-  F('CP','Tipo de controle 1','Controle remoto',()=>'Controle remoto'),F('CQ','Tipo de controle 2','Wi-Fi',k=>sn(k.evap.BK)==='Sim'?'Controle de aplicativos':'','regra'),F('CR','Tipo de controle 3','Comando de voz',k=>sn(k.evap.BM)==='Sim'||sn(k.evap.BN)==='Sim'?'Controle de voz':'','regra'),
-  F('CU','Componentes incluídos','Conteúdo da embalagem',k=>String(X.raw(k.evap,'DP')).replace(/\s*\n\s*/g,'; ')),F('CW','Refrigerante','Gás refrigerante',k=>X.raw(k.evap,'K')),
-  F('CX','Consumo de energia anual','Consumo anual de energia',k=>X.num(k.evap.AV)),F('CY','Unidade de consumo','Consumo anual de energia',()=>'Quilowatt-hora por ano'),
-  F('DO','Nível de ruído (dB)','Ruído da evaporadora',k=>{const n=parseFloat(String(X.raw(X.evapU(k)||k.evap,'BG')).replace(',','.'));return isFinite(n)?n:''},'regra'),F('DP','Unidade do ruído','Ruído',()=>'Decibéis'),
-  F('DR','Método de controle 1','Controle remoto',()=>'Remoto'),F('DS','Método de controle 2','Wi-Fi',k=>sn(k.evap.BK)==='Sim'?'Aplicação':'','regra'),F('DT','Método de controle 3','Comando de voz',k=>sn(k.evap.BM)==='Sim'||sn(k.evap.BN)==='Sim'?'Voz':'','regra'),
-  F('DV','Tipo de inversor','Tipo de compressor',k=>X.inverter(k)==='Inverter'?'Possui Inversor':'Sem inversor','regra'),
-  F('DW','Profundidade do artigo (cm)','Profundidade do produto',k=>X.cm(k.evap,'AI')),F('DX','Unidade','Medida',()=>'centímetros'),F('DY','Altura do artigo (cm)','Altura do produto',k=>X.cm(k.evap,'AH')),F('DZ','Unidade','Medida',()=>'centímetros'),
-  F('EA','Largura do artigo (cm)','Largura do produto',k=>X.cm(k.evap,'AG')),F('EB','Unidade','Medida',()=>'centímetros'),
-  F('EI','Profundidade unidade interna (cm)','Profundidade do produto',k=>AMZ.split(k)?X.cm(k.evap,'AI'):''),F('EJ','Unidade','Medida',k=>AMZ.split(k)?'Centímetros':''),F('EK','Altura unidade interna (cm)','Altura do produto',k=>AMZ.split(k)?X.cm(k.evap,'AH'):''),F('EL','Unidade','Medida',k=>AMZ.split(k)?'Centímetros':''),
-  F('EM','Largura unidade interna (cm)','Largura do produto',k=>AMZ.split(k)?X.cm(k.evap,'AG'):''),F('EN','Unidade','Medida',k=>AMZ.split(k)?'Centímetros':''),
-  F('EO','Profundidade unidade externa (cm)','Profundidade do produto',k=>AMZ.split(k)?X.cm(k.cond,'AI'):''),F('EP','Unidade','Medida',k=>AMZ.split(k)?'Centímetros':''),F('EQ','Altura unidade externa (cm)','Altura do produto',k=>AMZ.split(k)?X.cm(k.cond,'AH'):''),F('ER','Unidade','Medida',k=>AMZ.split(k)?'Centímetros':''),
-  F('ES','Largura unidade externa (cm)','Largura do produto',k=>AMZ.split(k)?X.cm(k.cond,'AG'):''),F('ET','Unidade','Medida',k=>AMZ.split(k)?'Centímetros':''),
-  F('FA','Altura mínima da janela (cm)','Altura do produto',k=>k.group==='Janela'?X.cm(k.evap,'AH'):''),F('FB','Unidade','Medida',k=>k.group==='Janela'?'Centímetros':''),
-  F('FC','Largura mínima da janela (cm)','Largura do produto',k=>k.group==='Janela'?X.cm(k.evap,'AG'):''),F('FD','Unidade','Medida',k=>k.group==='Janela'?'Centímetros':''),
-  F('FG','Requer unidade externa','Tipo de produto',k=>AMZ.split(k)?'Sim':'Não','regra'),F('FH','Aplicação','Tipo de produto',k=>['Cassete','Piso e Teto'].includes(k.group)?'commercial':'residential','regra'),
-  F('FK','Modo de operação','Ciclo',()=>'cooling'),F('FL','Material da bobina','Material da serpentina',k=>/cobre/i.test(k.evap.BI||'')?'Cobre':/alum/i.test(k.evap.BI||'')?'Alumínio':'','regra'),
-  F('FM','Peso do item (kg, soma)','Peso líquido',k=>X.soma(k,'AE'),'regra'),F('FN','Unidade de peso','Peso',()=>'Quilogramas'),
-  F('FO','Preço sugerido com impostos','Preço de venda',null),F('FP','Preço de custo','Custo negociado',null),F('FQ','Código NCM','NCM',k=>X.ncmD(k.evap)),
-  F('FS','Tipo de classificação fiscal','CEST',k=>X.cestD(k.evap)?'CEST':''),F('FT','CEST','CEST',k=>X.cestD(k.evap)),
-  F('FU','Peso do pacote no site (kg, soma)','Peso bruto',k=>X.soma(k,'AF'),'regra'),F('FV','Unidade','Peso',()=>'Quilogramas'),
-  F('FW','Comprimento do pacote (mm)','Largura da embalagem',k=>X.num(AMZ.bigBox(k).AJ),'regra'),F('FX','Unidade','Medida',()=>'Milímetros'),F('FY','Largura do pacote (mm)','Profundidade da embalagem',k=>X.num(AMZ.bigBox(k).AL),'regra'),F('FZ','Unidade','Medida',()=>'Milímetros'),
-  F('GA','Altura do pacote (mm)','Altura da embalagem',k=>X.num(AMZ.bigBox(k).AK),'regra'),F('GB','Unidade','Medida',()=>'Milímetros'),F('GC','Peso do pacote (kg, soma)','Peso bruto',k=>X.soma(k,'AF'),'regra'),F('GD','Unidade','Peso',()=>'Quilogramas'),
-  F('GE','Itens por pacote interno','Embalagem',()=>1),F('GF','Número de caixas','Quantidade de unidades',k=>k.units.length,'regra'),
-  F('GG','Caixa 1: ID','EAN',k=>AMZ.box(k,0,'id'),'regra'),F('GH','Caixa 1: descrição','Modelo Hisense',k=>AMZ.box(k,0,'d'),'regra'),F('GI','Caixa 2: ID','EAN',k=>AMZ.box(k,1,'id'),'regra'),F('GJ','Caixa 2: descrição','Modelo Hisense',k=>AMZ.box(k,1,'d'),'regra'),
-  F('GK','Caixa 3: ID','EAN',k=>AMZ.box(k,2,'id'),'regra'),F('GL','Caixa 3: descrição','Modelo Hisense',k=>AMZ.box(k,2,'d'),'regra'),
-  F('GQ','País de origem','Fabricação',k=>/brasil/i.test(k.evap.M||'')?'Brasil':/china/i.test(k.evap.M||'')?'China':String(k.evap.M||'')),
-  F('GR','Descrição da garantia','Garantia',k=>{const m=X.garMeses(k.evap);return m===''?'':`${m} Meses`},'regra'),F('GT','Baterias necessárias?','Baterias',()=>'Não'),
-  F('HR','Regulamentação de produtos perigosos','Produto perigoso',()=>'Não aplicável'),F('IB','Aspecto de materiais perigosos','Produto perigoso',()=>'ID regulamentar UN'),F('IC','Materiais perigosos','Produto perigoso',()=>'REFRIGERATING MACHINES (containing between 100g and 12 kg gas)'),
-  F('IF','Certificação de teste externa','Registro Inmetro',k=>[X.ok(k.evap.AD)?`INMETRO: ${k.evap.AD}`:'',X.ok(k.evap.BO)?`ANATEL: ${k.evap.BO}`:''].filter(Boolean).join(' / '),'regra')]}]},
-
- laser:{name:'Laser Eletro',layout:'vertical',unitRows:true,unitCols:['B','E'],roleCells:['B2','E2'],template:'tpl/laser.b64.txt',sheet:'Ficha Cadastral',col:'B',noteSpan:[1,5],noteHeight:40,fields:[
-  F(3,'Descrição','Nome comercial',k=>k.desc.toUpperCase()),F(4,'Código fabricante','Modelo Hisense',k=>k.evap.F),
-  F(5,'Classe','Categoria do cliente',k=>k.group==='Janela'?'Ar Condicionado de Janela':k.group==='Portátil'?'':'Ar condicionado Split','regra'),F(6,'EAN','EAN',k=>X.ean(k.evap)),
-  F(7,'País de procedência','Fabricação',k=>String(k.evap.M||'').toUpperCase()),F(8,'Referência fabricante','Modelo Hisense',k=>k.ref||k.evap.F),F(9,'Fornecedor (razão social)','Fornecedor',()=>FORN.razao),
-  F(10,'NCM','NCM',k=>X.ncmD(k.evap)),F(11,'CST','Origem fiscal',k=>({0:'NACIONAL - 0',1:'ESTRANGEIRA IMPORTADA - 1',2:'ESTR. ADQ. MERC. NACIONAL - 2',3:'NAC. IMP. ENTRE 41% A 70% - 3',4:'NACIONAL PPB - 4',5:'NAC. IMP. ENTRE 0% A 40% - 5',8:'NAC. IMPORTAÇÃO SUPERIOR A 70% - 8'})[X.cst(k.evap)]||'','regra'),
-  F(12,'Marca','Marca',()=>FORN.marca),F(13,'Modelo','Linha comercial',k=>(k.lineName||k.line||'').toUpperCase()),F(14,'Capacidade','Capacidade nominal de refrigeração',k=>`${nfmt(X.num(k.evap.S)||k.btu)} BTUs`,'regra'),
-  F(15,'Cor','Cor da evaporadora',k=>X.cor(k.evap)),F(16,'Altura em cm (com embalagem)','Altura da embalagem',k=>X.cm(k.evap,'AK')),F(17,'Largura em cm (com embalagem)','Largura da embalagem',k=>X.cm(k.evap,'AJ')),
-  F(18,'Comprimento em cm (com embalagem)','Profundidade da embalagem',k=>X.cm(k.evap,'AL')),F(19,'Peso bruto em kg','Peso bruto',k=>X.num(k.evap.AF)),F(20,'Peso líquido em kg','Peso líquido',k=>X.num(k.evap.AE)),
-  F(21,'Prazo de garantia','Garantia',k=>{const m=X.garMeses(k.evap);return m===''?X.raw(k.evap,'CN'):`${m} MESES`},'regra'),F(22,'Preço venda','Preço de venda',null),F(23,'Preço compra (Laser)','Custo negociado',null),
-  F(24,'IPI','Alíquota de IPI',k=>ipiPct(k.evap.AC)),F(25,'PIS/COFINS','PIS',null),F(26,'ICMS','Alíquota de ICMS',null),F(27,'Status','Status',null,'cliente'),
-  F(28,'Certificadora','Certificadora',null),F(29,'Número do certificado','Registro Inmetro',k=>X.raw(k.evap,'AD')),F(30,'Classificação','Classificação energética Inmetro',k=>{const c=X.classif(k);return c==='-'?'':c},'regra'),
-  F(31,'Consumo','Consumo anual de energia',k=>X.ok(k.evap.AV)?`${nfmt(k.evap.AV)} kWh/ano`:'','regra'),F(32,'Descrição do produto (site)','Descrição curta',k=>String(X.raw(tkOf(k).evap,'NC')||X.raw(tkOf(k).evap,'N')).replace(/\s*\n\s*/g,' '))]},
- friopecas:{name:'Frio Peças',layout:'vertical',unitTabs:true,noteSpan:[1,4],noteHeight:40,template:'tpl/friopecas.b64.txt',sheet:'MODELO FICHA AR CONDICIONADO',col:'B',fields:[
-  F(3,'Nome do fabricante','Fornecedor',()=>FORN.razao),F(4,'CNPJ de faturamento','CNPJ',()=>FORN.cnpj),F(5,'UF do CNPJ','UF',()=>FORN.uf),F(6,'NCM','NCM',k=>X.ncmDot(k.evap)),
-  F(7,'CST/Origem','Origem fiscal',k=>X.cst(k.evap)),F(8,'CEST','CEST',k=>X.cestDot(k.evap)),F(9,'IPI','Alíquota de IPI',k=>ipiPct(k.evap.AC)),F(10,'ICMS','Alíquota de ICMS',null),
-  F(11,'Fornecedor do Simples Nacional','Simples Nacional',()=>'NÃO'),F(12,'Nacional / importado','Origem fiscal',k=>X.nacImp(k.evap),'regra'),F(13,'Marca','Marca',()=>FORN.marca),
-  F(14,'Nome do produto','Nome comercial',k=>k.desc),F(15,'Nome do modelo','Linha comercial',k=>k.lineName),F(16,'Modelo Friopeças','Código do SKU no cliente',null,'cliente'),F(17,'Título anúncio no site','Nome comercial',k=>k.desc),
-  F(18,'Descritivo comercial','Descrição curta',k=>X.raw(tkOf(k).evap,'NC')),F(19,'Código de fábrica','Modelo Hisense',k=>k.units.map(u=>u.F).join(' / ')),F(20,'Código do modelo','Modelo Hisense',k=>k.evap.F),
-  F(21,'Número original','Número original',null),F(22,'Código ANP','Código ANP',()=>'Não se aplica'),F(23,'Código de homologação Anatel','Homologação Anatel',k=>X.raw(k.evap,'BO')),
-  F(24,'Certificação Inmetro','Registro Inmetro',k=>X.raw(k.evap,'AD')),F(25,'Garantia em meses','Garantia',k=>X.garMeses(k.evap),'regra'),F(26,'Classificação energética','Classificação energética Inmetro',k=>X.raw(k.evap,'AO')),
-  F(27,'Controlado por IBAMA','IBAMA',null),F(28,'Cor predominante','Cor da evaporadora',k=>X.cor(k.evap)),
-  F(29,'Tipo de condensadora (horizontal/barril)','Descarga de ar da condensadora',k=>['Janela','Portátil'].includes(k.group)?'Não se aplica':k.line==='Eco Plus II'?'Vertical':'Horizontal','regra'),
-  F(30,'Ciclo','Ciclo',k=>k.ciclo),F(31,'Tecnologia Inverter?','Tipo de compressor',k=>X.inverter(k)==='Inverter'?'Sim':'Não','regra'),F(32,'Indicador de temperatura na evaporadora?','Display na evaporadora',k=>X.sn(k.evap,'BS')||(X.ok(k.evap.BS)?'Sim':'Não'),'regra'),
-  F(33,'Modelo Wind Free?','Wind Free',()=>'Não'),F(34,'Sleep?','Modo Sleep',k=>X.sn(k.evap,'CS')),F(35,'Swing?','Swing',k=>X.sn(k.evap,'CE')),F(36,'Timer?','Timer',k=>X.sn(k.evap,'CD')),
-  F(37,'Turbo?','Turbo',k=>X.snAny(k,['CI','DE']),'regra'),F(38,'Desumidificação - modo Dry?','Desumidificação',k=>X.snAny(k,['CR','CU']),'regra'),F(39,'Auto limpeza','Auto Clean',k=>X.snAny(k,['CT','DF']),'regra'),
-  F(40,'Possui conectividade Wi-Fi?','Wi-Fi',k=>X.sn(k.evap,'BK')),F(41,'Wi-Fi incluso?','Wi-Fi',k=>X.sn(k.evap,'BK')),F(42,'Filtro anti-bactéria?','Filtro especial',k=>/bact|prata|ag\+|catequ|hepa/i.test(String(k.evap.CA||'')+String(k.evap.CB||''))?'Sim':'Não','regra'),
-  F(43,'Distância máxima entre evaporadora e condensadora','Distância máxima entre unidades',k=>X.raw(k.evap,'CZ')),F(44,'Gás refrigerante','Gás refrigerante',k=>X.raw(k.evap,'K')),F(45,'Serpentina','Material da serpentina',k=>X.raw(k.evap,'BI')),
-  F(46,'Tensão elétrica e fase','Tensão',k=>[X.volt(k.evap),X.raw(k.evap,'AR')].filter(Boolean).join(' · ')),F(47,'Potência','Potência elétrica consumida',k=>X.ok(k.evap.AS)?`${k.evap.AS} W`:''),
-  F(48,'Corrente máxima','Corrente de refrigeração',k=>X.raw(k.evap,'AY')||X.raw(k.evap,'AW')),F(49,'Vazão','Vazão de ar',k=>X.raw(k.evap,'AZ')),F(50,'Consumo anual (kWh/ano)','Consumo anual de energia',k=>X.raw(k.evap,'AV')),
-  F(51,'Informações técnicas de aplicação','Área atendida',k=>[X.ok(k.evap.BA)?`Área indicada: ${k.evap.BA}`:'',`Capacidade: ${nfmt(X.num(k.evap.S)||k.btu)} BTU/h`].filter(Boolean).join(' · '),'regra'),
-  F(52,'Dimensões sem embalagem (m) C x L x A','Largura do produto',k=>X.porUnidade(k,u=>X.dims(u,'AG','AI','AH',n=>nfmt(n/1000,3))),'regra'),F(53,'Dimensões com embalagem (m) C x L x A','Largura da embalagem',k=>X.porUnidade(k,u=>X.dims(u,'AJ','AL','AK',n=>nfmt(n/1000,3))),'regra'),
-  F(54,'Peso bruto (kg)','Peso bruto',k=>X.porUnidade(k,u=>X.num(u.AF)),'regra'),F(55,'Peso líquido (kg)','Peso líquido',k=>X.porUnidade(k,u=>X.num(u.AE)),'regra'),F(56,'Unidade de medida','Unidade',()=>'UN'),
-  F(57,'Código EAN (13 dígitos)','EAN',k=>X.porUnidade(k,u=>X.ean(u)),'regra'),F(58,'Tubulação de sucção','Linha de gás (sucção)',k=>X.raw(k.evap,'CX')),F(59,'Tubulação de descarga (líquido)','Linha de líquido',k=>X.raw(k.evap,'CW'))]},
 };
 // uma unidade (evaporadora, condensadora ou painel) tratada como produto próprio, com os dados dela
 function ukOf(k,u){const role=k.units.length>1?roleOf(k,u):'';return {...k,evap:u,units:[u],cond:null,panel:null,role,baseDesc:k.desc,desc:role?`${k.desc} (${role})`:k.desc}}
@@ -812,19 +532,6 @@ async function exportClient(c,kits){
 }
 const CLIENTS={
  hisense:{name:'Ficha Hisense (padrão)',get fields(){return GENERIC},generic:true},
- centralar:{name:'Central Ar',fields:CENTRALAR,cols:{evap:10,cond:11,panel:12},template:'template-centralar.b64.txt',sheet:'FICHA CENTRAL AR',
-   header:(ws,k)=>{
-     // colunas E a I ficam ocultas: nada visível depende delas e nenhuma mesclagem atravessa a parte oculta
-     for(const r of ['E1:L1','F2:L2','F3:J3','K3:L3','E4:L4'])try{ws.unMergeCells(r)}catch(e){}
-     for(let c=5;c<=9;c++){const col=ws.getColumn(c);col.width=0.1;col.hidden=true}
-     const mv=(from,to,val)=>{const a=ws.getCell(from),b=ws.getCell(to);cpStyle(a,b);b.value=val===undefined?a.value:val;a.value=null};
-     mv('E1','J1');ws.getCell('J1').font={...(ws.getCell('J1').font||{}),name:'Arial',size:16,bold:true};ws.getCell('J1').alignment={horizontal:'center',vertical:'middle',wrapText:true};ws.mergeCells('J1:L1');
-     mv('F2','J2',k.desc);ws.mergeCells('J2:L2');putVal(ws,2,10,k.desc,{bold:true});
-     mv('F3','J3','HISENSE');ws.getCell('K3').value=null;ws.mergeCells('J3:L3');putVal(ws,3,10,'HISENSE',{bold:true});
-     putVal(ws,2,4,k.evap.F,{bold:true});
-     try{ws.mergeCells('J4:L4')}catch(e){}
-     const h=ws.getCell('J4');h.value=`${k.evap.F}  ·  ${k.desc}`;h.font={name:'Arial',size:10,bold:true,color:{argb:'FFFFFFFF'}};h.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF00807B'}};h.alignment={horizontal:'center',vertical:'middle',wrapText:true};ws.getRow(4).height=32;
-     ws.getCell('J6').value=k.multiRole?String(k.multiRole).toUpperCase():'EVAPORADORA'}},
  ...CLI_DEFS
 };
 
@@ -1870,7 +1577,10 @@ function wireAdmin(){
       msg.textContent+=nPh?` ${nPh} fotos encontradas na coluna Imagem.`:' Nenhuma foto nova encontrada; mantive as fotos atuais.';
       if(assets&&db){const up=await assets.upload(new Blob([JSON.stringify({headers:j.headers,srcCols:j.srcCols,aliases:j.aliases,rows:j.rows,photos})],{type:'application/json'}),{type:'application/json'});
         const at=new Date().toISOString();await db.doc('config/base').set({assetId:up.id,url:up.url,fileName:f.name,at,rows:j.rows.length});
-        msg.textContent+=' Base publicada para todos.';}
+        msg.textContent+=' Base publicada para todos aqui no Claude. Para atualizar também o site dos clientes e a versão offline, baixe o base.json e suba no GitHub (Add file → Upload files).';
+        const prev=document.getElementById('btnBaseJson');if(prev)prev.remove();
+        const json=JSON.stringify({headers:j.headers,srcCols:j.srcCols,aliases:j.aliases,rows:j.rows,photos});
+        msg.after(el('button',{class:'btn ghost',id:'btnBaseJson',type:'button',style:'margin-top:8px',onclick:()=>offer('base.json',new Blob([json],{type:'application/json'}))},'Baixar base.json para o GitHub'));}
       else if(S.static){const blob=new Blob([JSON.stringify({headers:j.headers,srcCols:j.srcCols,aliases:j.aliases,rows:j.rows,photos})],{type:'application/json'});
         const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='base.json';document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000);
         msg.textContent+=' Aplicada nesta tela e baixei o arquivo base.json. Para todos verem, suba esse arquivo no repositório do GitHub substituindo o base.json atual (Add file → Upload files).';}
