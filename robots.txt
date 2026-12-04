@@ -1,0 +1,2 @@
+User-agent: *
+Disallow: /equipe-ac-9q4m/
